@@ -176,6 +176,83 @@ def test_html_escapes_skill_names(tmp_path: Path) -> None:
     assert "\\u003c/script\\u003e" in html
 
 
+def _append(path: Path, rows: list[dict]) -> None:
+    with path.open("a") as f:
+        f.write("".join(json.dumps(r) + "\n" for r in rows))
+
+
+def _read_events(resp, want: int, timeout: float = 8.0) -> list[dict]:
+    """Read `data:` events from an open SSE response until `want` live ones arrived."""
+    out, deadline = [], time.time() + timeout
+    while len([e for e in out if not e.get("replay")]) < want and time.time() < deadline:
+        line = resp.readline()
+        if not line:
+            break
+        if line.startswith(b"data: "):
+            out.append(json.loads(line[6:]))
+    return out
+
+
+def test_stream_emits_appended_lines(tmp_path: Path) -> None:
+    now = time.time()
+    p = _fixture(tmp_path, now)
+    srv = ld.make_server(0, 7, paths=p, audit=False)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        port = srv.server_address[1]
+        resp = urllib.request.urlopen(f"http://127.0.0.1:{port}/api/stream", timeout=10)
+        assert resp.headers["Content-Type"].startswith("text/event-stream")
+        assert resp.readline().startswith(b"retry:")          # connected: the tail is armed
+        _append(p.outcomes, [{"ts": now, "type": "turn", "session_id": "s", "prompt_id": "p9"}])
+        _append(p.jev_log, [{"timestamp": now + .1, "operation": "choose", "cache_hit": False,
+                             "provider_attempted": True, "elapsed_ms": 412, "confidence": 0.91,
+                             "failure": "", "prompt_id": "p9",
+                             "input": {"request": {"sha256": SECRET_WORD, "chars": 10}}}])
+        _append(p.outcomes, [{"ts": now + .2, "type": "shown", "session_id": "s", "prompt_id": "p9",
+                              "card": ["alpha-skill"], "shortlist": [], "source": "jev", "chars": 9}])
+        _append(p.router_log, [{"ts": _iso(now + 3), "type": "prompt", "route": "alpha-skill",
+                                "tokens": [SECRET_WORD]},
+                               {"ts": _iso(now + 4), "type": "invoke", "skill": "alpha-skill",
+                                "tokens": [SECRET_WORD]}])
+        _append(p.outcomes, [{"ts": now + 6, "type": "signal", "kind": "tests_green", "prompt_id": "p9"}])
+        events = _read_events(resp, 6)
+        resp.close()
+        live = [e for e in events if not e.get("replay")]
+        assert [e["stage"] for e in live] == ["prompt_in", "jev_read", "decision", "decision", "loaded", "outcome"]
+        assert live[3]["mode"] == "router" and live[3]["skills"] == ["alpha-skill"]
+        jr, dec = live[1], live[2]
+        assert jr["ms"] == 412 and jr["jev_conf"] == 0.91 and jr["mode"] == "jev"
+        assert dec["kind"] == "route" and dec["skills"] == ["alpha-skill"]
+        assert live[5]["kind"] == "tests_green"
+        assert set(live[0]) == {"ts", "stage", "kind", "skills", "jev_conf", "ms", "mode"}
+        assert any(e.get("replay") for e in events)            # the last run is replayed on connect
+        blob = json.dumps(events)
+        assert SECRET_WORD not in blob and "tokens" not in blob and "sha256" not in blob
+    finally:
+        srv.shutdown()
+        srv.server_close()
+        srv.state.stop.set()
+
+
+def test_log_tail_reads_only_new_bytes(tmp_path: Path) -> None:
+    f = tmp_path / "x.jsonl"
+    f.write_text(json.dumps({"type": "turn", "ts": 1}) + "\n")
+    t = ld.LogTail(f, "outcomes")
+    assert t.poll() == []                                      # starts at the end
+    with f.open("a") as h:
+        h.write('{"type": "turn", "ts": 2}\n{"type": "tu')     # second line not finished yet
+    assert [r["ts"] for r in t.poll()] == [2]
+    with f.open("a") as h:
+        h.write('rn", "ts": 3}\n')
+    assert [r["ts"] for r in t.poll()] == [3]
+    f.write_text(json.dumps({"type": "turn", "ts": 4}) + "\n")   # truncated and rewritten
+    assert [r["ts"] for r in t.poll()] == [4]
+    assert ld.stream_event("outcomes", {"type": "signal", "kind": "correction", "ts": 5})["stage"] == "outcome"
+    assert ld.stream_event("router", {"type": "prompt", "ts": "x", "route": None})["kind"] == "silent"
+    assert ld.stream_event("router", {"type": "note", "ts": "x"}) is None
+    assert ld.stream_event("jev", {"operation": "overlap", "timestamp": 1}) is None
+
+
 def test_state_endpoint_json(tmp_path: Path) -> None:
     now = time.time()
     p = _fixture(tmp_path, now)

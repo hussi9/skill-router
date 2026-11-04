@@ -24,21 +24,45 @@ header{display:flex;justify-content:space-between;align-items:flex-end;border-bo
 .meta{text-align:right;display:flex;flex-direction:column;gap:6px}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:6px;box-shadow:0 0 8px var(--green)}
 .dot.idle{background:var(--dim);box-shadow:none}
-main{flex:1;display:grid;gap:8px;grid-template-columns:1.25fr 1fr 1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr) auto;min-height:0}
+main{flex:1;display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) clamp(168px,23vh,236px);min-height:0}
+.colL,.colC,.colR{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}
 .panel{border:1px solid var(--line);background:var(--panel);position:relative;padding:8px 12px;display:flex;flex-direction:column;gap:6px;min-height:0;overflow:hidden}
 .panel:before,.panel:after{content:"";position:absolute;width:6px;height:6px;border-color:var(--cyan);border-style:solid;opacity:.7}
 .panel:before{top:-1px;left:-1px;border-width:1px 0 0 1px}
 .panel:after{bottom:-1px;right:-1px;border-width:0 1px 1px 0;border-color:var(--amber)}
 .ph{display:flex;justify-content:space-between;align-items:center;gap:8px;white-space:nowrap;border-bottom:1px solid var(--line);padding-bottom:6px}
-.ph .lbl:first-child{color:var(--hi)}
-.col1{grid-row:1/3;display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}
-#sphere{flex:1 1 0;min-height:140px}
-#todo{flex:0 1 auto}   /* the list takes what it needs; the sphere gets the rest */
+.ph .lbl:first-child{color:var(--hi);flex:none}
+.ph .lbl:last-child:not(:first-child){overflow:hidden;text-overflow:ellipsis;min-width:0}
+#sphere{flex:1 1 0;min-height:200px}
 #sphere canvas{flex:1;width:100%;min-height:0}
-.legend{position:absolute;right:12px;bottom:10px;display:flex;gap:12px}
+#todo{flex:1 1 0;min-height:120px}   /* the list compacts to fit; Jev telemetry keeps what it needs */
+#jev{flex:0 0 auto}
+#jev .chart{flex:none;height:clamp(44px,8vh,150px)}
+#outcomes{flex:0 1 auto}
+#events{flex:1 1 0;min-height:120px}
+.sub{display:flex;justify-content:space-between;align-items:baseline;gap:10px;white-space:nowrap}
+.legend{display:flex;gap:12px}
 .sq{display:inline-block;width:8px;height:8px;margin-right:5px}
-.callout{position:absolute;left:14px;bottom:14px;border:1px solid var(--cyan);background:rgba(5,7,11,.85);padding:8px 12px;box-shadow:0 0 18px rgba(79,209,232,.18)}
-.callout .big{color:var(--cyan);font-size:15px;letter-spacing:.1em;text-transform:uppercase;font-weight:700}
+.callout{display:flex;gap:10px;align-items:baseline;min-width:0;overflow:hidden}
+.callout .big{color:var(--cyan);font-size:13px;letter-spacing:.1em;text-transform:uppercase;font-weight:700}
+#engine{flex:none}
+.pipe{display:flex;align-items:stretch}
+.st{flex:1 1 0;min-width:0;border:1px solid var(--line);padding:5px 6px;opacity:.4;transition:opacity .35s,border-color .35s,box-shadow .35s;background:#06090E}
+.st .sn{font-size:9px;letter-spacing:.04em;text-transform:uppercase;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st .sv{font-size:14px;font-weight:700;color:var(--hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
+.st .sx{font-size:10.5px;color:#8FA0B6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st.on{opacity:1;border-color:var(--cyan);box-shadow:0 0 14px rgba(79,209,232,.22)}
+.st.on .sn{color:var(--cyan)}
+.st.hot{animation:hot .9s ease}
+@keyframes hot{from{background:rgba(79,209,232,.28)}to{background:#06090E}}
+.st.skip{opacity:.55;border-style:dashed}
+.wire{flex:0 0 12px;align-self:center;height:1px;background:var(--line);position:relative;overflow:visible}
+.wire.on{background:var(--cyan)}
+.wire.go:after{content:"";position:absolute;top:-2px;left:0;width:5px;height:5px;border-radius:50%;background:var(--hi);box-shadow:0 0 8px var(--cyan);animation:go .5s linear}
+@keyframes go{from{left:0}to{left:100%}}
+.pipe.dim .st{opacity:.32;box-shadow:none;border-color:var(--line)}
+.pipe.dim .st .sn{color:var(--dim)}
+#en-tag .wait{color:var(--amber)}
 .kv{display:grid;grid-template-columns:1fr auto;row-gap:3px;column-gap:10px;align-items:baseline}
 .kv .n{font-size:13px;color:var(--hi);text-align:right}
 .stats{display:flex;gap:18px}
@@ -54,7 +78,14 @@ svg text{font-family:var(--mono)}
 .meter i{flex:1;background:#13202B}
 .meter i.on{background:var(--amber)}
 .meter i.cy{background:var(--cyan)}
-.row3{grid-column:1/4;display:grid;grid-template-columns:1fr .95fr 1fr 1.1fr;gap:8px}
+.row3{grid-column:1/4;display:grid;grid-template-columns:1fr 1fr .95fr 1.05fr 1.2fr;gap:8px;min-height:0}
+.row3 .stat .n{font-size:17px}
+.row3 .stats{gap:10px}
+.row3 .lbl{letter-spacing:.08em}
+.row3 #au-body svg{width:62px;height:62px;flex:none}
+.row3 .ins{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;flex:none}
+.row3 .chart{min-height:28px}
+@media (max-width:1500px){.row3 .ins{-webkit-line-clamp:2}}
 .bars .b{display:grid;grid-template-columns:minmax(0,1fr) 72px 26px;gap:8px;align-items:center;padding:2px 0}
 .bars .b span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bars .track{height:6px;background:#101822;position:relative}
@@ -91,7 +122,7 @@ footer{display:flex;justify-content:space-between;color:var(--dim);font-size:10.
 @media (max-width:1100px){
   body{height:auto;min-height:100vh}
   main{grid-template-columns:1fr;grid-template-rows:auto}
-  .col1{grid-row:auto}
+  .colL,.colC,.colR{display:contents}
   #sphere{flex:none;height:420px}
   .row3{grid-column:auto;grid-template-columns:1fr}
 }
@@ -110,48 +141,61 @@ footer{display:flex;justify-content:space-between;color:var(--dim);font-size:10.
 </header>
 
 <main>
-  <div class="col1">
-  <section class="panel" id="sphere">
-    <div class="ph"><span class="lbl">installed skills · line sphere</span><span class="lbl" id="rot">rot 0.0°</span></div>
-    <div class="legend"><span class="lbl"><i class="sq" style="background:var(--amber)"></i>routed</span><span class="lbl"><i class="sq" style="background:var(--cyan)"></i>loaded</span></div>
-    <canvas id="cv"></canvas>
-    <div class="callout"><div class="big" id="co-big">–</div><div class="lbl" id="co-sub">–</div></div>
-  </section>
+  <div class="colL">
   <section class="panel" id="todo">
     <div class="ph"><span class="lbl">do this next</span><span class="lbl" id="td-tag"></span></div>
     <ol id="td-body"></ol>
   </section>
-  </div>
-
   <section class="panel" id="jev">
     <div class="ph"><span class="lbl">jev · telemetry</span><span class="lbl vi" id="jev-tag"></span></div>
     <div class="ins" id="jev-ins"></div>
     <div id="jev-body"></div>
     <div id="hist" class="chart"></div>
   </section>
+  </div>
 
+  <div class="colC">
+  <section class="panel" id="sphere">
+    <div class="ph"><span class="lbl">installed skills · line sphere</span><span class="lbl" id="rot">rot 0.0°</span></div>
+    <div class="sub"><div class="callout"><span class="big" id="co-big">–</span><span class="lbl" id="co-sub">–</span></div>
+      <div class="legend"><span class="lbl"><i class="sq" style="background:var(--amber)"></i>routed</span><span class="lbl"><i class="sq" style="background:var(--cyan)"></i>loaded</span></div></div>
+    <canvas id="cv"></canvas>
+  </section>
+  <section class="panel" id="engine">
+    <div class="ph"><span class="lbl">engine · live</span><span class="lbl" id="en-tag">connecting</span></div>
+    <div class="pipe dim" id="pipe">
+      <div class="st" id="st-prompt"><div class="sn">prompt</div><div class="sv" id="sv-prompt">–</div><div class="sx" id="sx-prompt">no run yet</div></div>
+      <i class="wire" id="w-jev"></i>
+      <div class="st" id="st-jev"><div class="sn">jev reads <span id="sn-n">–</span></div><div class="sv" id="sv-jev">–</div><div class="sx" id="sx-jev">–</div></div>
+      <i class="wire" id="w-decide"></i>
+      <div class="st" id="st-decide"><div class="sn">decide</div><div class="sv" id="sv-decide">–</div><div class="sx" id="sx-decide">–</div></div>
+      <i class="wire" id="w-load"></i>
+      <div class="st" id="st-load"><div class="sn">claude loads</div><div class="sv" id="sv-load">–</div><div class="sx" id="sx-load">–</div></div>
+      <i class="wire" id="w-result"></i>
+      <div class="st" id="st-result"><div class="sn">result</div><div class="sv" id="sv-result">–</div><div class="sx" id="sx-result">–</div></div>
+    </div>
+  </section>
+  </div>
 
+  <div class="colR">
   <section class="panel" id="outcomes">
     <div class="ph"><span class="lbl">outcomes · holdout lift</span><span class="lbl" id="oc-tag"></span></div>
     <div class="ins" id="oc-ins"></div>
     <div id="oc-body"></div>
   </section>
-
-
-  <section class="panel" id="routing">
-    <div class="ph"><span class="lbl">routing · per day</span><span class="lbl" id="rt-tag"></span></div>
-    <div class="ins" id="rt-ins"></div>
-    <div id="rt-body"></div>
-    <div id="days" class="chart"></div>
-  </section>
-
-
   <section class="panel" id="events">
     <div class="ph"><span class="lbl">live events · router log</span><span class="lbl gr" id="ev-tag">stream</span></div>
     <ul id="ev"></ul>
   </section>
+  </div>
 
   <div class="row3">
+    <section class="panel" id="routing">
+      <div class="ph"><span class="lbl">routing · per day</span><span class="lbl" id="rt-tag"></span></div>
+      <div class="ins" id="rt-ins"></div>
+      <div id="rt-body"></div>
+      <div id="days" class="chart"></div>
+    </section>
     <section class="panel" id="listing">
       <div class="ph"><span class="lbl">skill listing · budget</span><span class="lbl" id="ls-tag"></span></div>
       <div class="ins" id="ls-ins"></div>
@@ -174,7 +218,7 @@ footer{display:flex;justify-content:space-between;color:var(--dim);font-size:10.
     </section>
   </div>
 </main>
-<footer><span>source: local logs · read-only · 127.0.0.1</span><span id="foot">poll 3 s</span></footer>
+<footer><span>source: local logs · read-only · 127.0.0.1 · engine: /api/stream</span><span id="foot">poll 3 s</span></footer>
 
 <script id="boot" type="application/json">/*__STATE__*/null</script>
 <script>
@@ -204,7 +248,7 @@ function tick(now){
 
 /* ---------- sphere ---------- */
 const cv = $("cv"), cx = cv.getContext("2d");
-let nodes = [], arcs = [], lit = {}, ang = 0, nodeCount = -1;
+let nodes = [], arcs = [], lit = {}, ang = 0, nodeCount = -1, GATE_V = 0.80;
 function rng(seed){ return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function hash(s){ let h = 2166136261; for (let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 function build(n){
@@ -226,14 +270,27 @@ function slerp(a, b, t){
   const o = Math.acos(d), s = Math.sin(o) || 1, k1 = Math.sin((1-t)*o)/s, k2 = Math.sin(t*o)/s;
   return [a[0]*k1 + b[0]*k2, a[1]*k1 + b[1]*k2, a[2]*k1 + b[2]*k2];
 }
+/* engine-driven effects on the sphere: a scan sweep while Jev reads, flares and beams on a choice */
+const fx = {scan: null, flares: [], beams: []};
+const LABELS_MAX = 6, FLARE_MS = 1800, BEAM_MS = 2400;
+function fitText(t, max){
+  if (max < 24) return "";
+  if (cx.measureText(t).width <= max) return t;
+  while (t.length > 1 && cx.measureText(t + "…").width > max) t = t.slice(0, -1);
+  return t + "…";
+}
+function spread(items, lo, hi, gap){   /* keep label rows at least `gap` apart, inside [lo, hi] */
+  items.sort((a, b) => a.y - b.y);
+  for (let i = 0; i < items.length; i++) items[i].y = Math.max(items[i].y, i ? items[i-1].y + gap : lo);
+  for (let i = items.length - 1; i >= 0; i--) items[i].y = Math.min(items[i].y, i < items.length - 1 ? items[i+1].y - gap : hi);
+  for (let i = 0; i < items.length; i++) items[i].y = Math.max(items[i].y, i ? items[i-1].y + gap : lo);
+}
 function draw(now){
   const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   if (cv.width !== Math.round(W*dpr) || cv.height !== Math.round(H*dpr)){ cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); }
   cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H);
-  const co = document.querySelector(".callout"), cr = co.offsetLeft + co.offsetWidth - cv.offsetLeft;
-  const R = Math.min(W, H) * .42, oy = H/2, tilt = -.38;
-  /* a short, wide panel: move the sphere right of the callout instead of under it */
-  const ox = W > H * 1.6 ? Math.min(W - R * 1.15, Math.max(W * .6, cr + R * 1.2)) : W/2;
+  /* centred ball; the sides stay free for labels */
+  const R = Math.max(40, Math.min(H * .43, W * .31)), ox = W/2, oy = H/2, tilt = -.38;
   ang += .0018;
   $("rot").textContent = "rot " + ((ang * 180 / Math.PI) % 360).toFixed(1) + "°";
   const ca = Math.cos(ang), sa = Math.sin(ang), ct = Math.cos(tilt), st = Math.sin(tilt);
@@ -252,34 +309,199 @@ function draw(now){
     }
     cx.stroke();
   }
-  cx.globalAlpha = 1;
-  for (const p0 of nodes){ const p = P(p0); cx.fillStyle = `rgba(201,212,227,${.12 + .35 * (p[2] + 1) / 2})`; cx.fillRect(p[0] - .7, p[1] - .7, 1.4, 1.4); }
-  cx.globalCompositeOperation = "source-over";
-  const labels = [];
-  const pulse = .6 + .4 * Math.sin(now / 380);
-  for (const [name, kind] of Object.entries(lit)){
-    if (!nodes.length) break;
-    const p = P(nodes[hash(name) % nodes.length]), col = kind === "loaded" ? "#4FD1E8" : "#F5B841";
-    cx.shadowColor = col; cx.shadowBlur = 14 * pulse; cx.fillStyle = col;
-    cx.beginPath(); cx.arc(p[0], p[1], 2.6 + 1.6 * pulse * (p[2] > 0 ? 1 : .5), 0, Math.PI*2); cx.fill();
-    cx.shadowBlur = 0;
-    if (p[2] > -.1) labels.push([p, name, col]);
+  /* scan sweep: Jev reads every installed skill */
+  let sx = null;
+  if (fx.scan){
+    const k = (now - fx.scan.t0) / fx.scan.dur;
+    if (k > 1) fx.scan = null;
+    else {
+      sx = ox - R + 2 * R * k;
+      const hw = Math.sqrt(Math.max(0, R*R - (sx - ox) * (sx - ox)));
+      const g = cx.createLinearGradient(sx - 40, 0, sx, 0);
+      g.addColorStop(0, "rgba(167,139,250,0)"); g.addColorStop(1, "rgba(167,139,250,.35)");
+      cx.globalAlpha = 1; cx.fillStyle = g;
+      cx.save(); cx.beginPath(); cx.arc(ox, oy, R * 1.02, 0, Math.PI*2); cx.clip();
+      cx.fillRect(sx - 40, oy - R, 40, 2 * R); cx.restore();
+      cx.strokeStyle = "#C4B5FD"; cx.lineWidth = 1.2; cx.beginPath(); cx.moveTo(sx, oy - hw); cx.lineTo(sx, oy + hw); cx.stroke();
+    }
   }
-  cx.font = "10px " + getComputedStyle(document.body).fontFamily;
-  const placed = [];
-  for (const [p, name, col] of labels){
-    if (placed.length >= 8 || placed.some(q => Math.abs(q[0] - p[0]) < 120 && Math.abs(q[1] - p[1]) < 14)) continue;
-    placed.push(p);
-    const label = name.length > 28 ? name.slice(0, 27) + "…" : name;
-    const d = p[0] + 20 + cx.measureText(label).width > W ? -1 : 1;   /* flip left rather than clip at the edge */
-    cx.strokeStyle = col; cx.globalAlpha = .6; cx.beginPath(); cx.moveTo(p[0], p[1]); cx.lineTo(p[0] + 14 * d, p[1] - 10); cx.stroke();
-    cx.globalAlpha = 1; cx.fillStyle = col; cx.textAlign = d > 0 ? "left" : "right";
-    cx.fillText(label, p[0] + 17 * d, p[1] - 12); cx.textAlign = "left";
+  cx.globalAlpha = 1;
+  for (const p0 of nodes){
+    const p = P(p0);
+    if (sx != null && Math.abs(p[0] - sx) < 16){ cx.fillStyle = "rgba(196,181,253,.95)"; cx.fillRect(p[0] - 1.4, p[1] - 1.4, 2.8, 2.8); }
+    else { cx.fillStyle = `rgba(201,212,227,${.12 + .35 * (p[2] + 1) / 2})`; cx.fillRect(p[0] - .7, p[1] - .7, 1.4, 1.4); }
+  }
+  cx.globalCompositeOperation = "source-over";
+  const pulse = .6 + .4 * Math.sin(now / 380), live = runSkills();
+  const order = [...live.keys(), ...Object.keys(lit).filter(n => !live.has(n))];
+  const labels = [];
+  for (const name of order){
+    if (!nodes.length) break;
+    const kind = live.get(name) || lit[name];
+    const p = P(nodes[hash(name) % nodes.length]), col = kind === "loaded" ? "#4FD1E8" : "#F5B841", hot = live.has(name);
+    cx.shadowColor = col; cx.shadowBlur = (hot ? 22 : 14) * pulse; cx.fillStyle = col;
+    cx.beginPath(); cx.arc(p[0], p[1], (hot ? 3.6 : 2.6) + 1.6 * pulse * (p[2] > 0 ? 1 : .5), 0, Math.PI*2); cx.fill();
+    cx.shadowBlur = 0;
+    if (labels.length < LABELS_MAX) labels.push({p, name, col, hot, y: p[1], side: p[0] >= ox ? 1 : -1});
+  }
+  /* flares: an expanding ring on each chosen skill */
+  fx.flares = fx.flares.filter(f => now - f.t0 < FLARE_MS);
+  for (const f of fx.flares){
+    if (!nodes.length) break;
+    const k = (now - f.t0) / FLARE_MS, p = P(nodes[hash(f.name) % nodes.length]);
+    cx.strokeStyle = f.col; cx.globalAlpha = 1 - k; cx.lineWidth = 2;
+    for (const off of [0, .3]){ const kk = Math.max(0, k - off); if (kk <= 0) continue;
+      cx.beginPath(); cx.arc(p[0], p[1], 4 + 34 * kk, 0, Math.PI*2); cx.stroke(); }
+    cx.globalAlpha = 1;
+  }
+  /* beams: from the chosen skill down to its stage in the engine */
+  fx.beams = fx.beams.filter(b => now - b.t0 < BEAM_MS);
+  for (const b of fx.beams){
+    if (!nodes.length) break;
+    const k = (now - b.t0) / BEAM_MS, p = P(nodes[hash(b.name) % nodes.length]);
+    const tx = stageX(b.stage), ty = H;
+    const g = cx.createLinearGradient(p[0], p[1], tx, ty);
+    g.addColorStop(0, b.col); g.addColorStop(1, "rgba(79,209,232,0)");
+    cx.globalAlpha = Math.min(1, 2 * (1 - k)); cx.strokeStyle = g; cx.lineWidth = 2;
+    cx.beginPath(); cx.moveTo(p[0], p[1]); cx.lineTo(tx, ty); cx.stroke();
+    const m = Math.min(1, k * 1.6), dx = p[0] + (tx - p[0]) * m, dy = p[1] + (ty - p[1]) * m;
+    cx.fillStyle = "#EAF2FF"; cx.shadowColor = b.col; cx.shadowBlur = 12;
+    cx.beginPath(); cx.arc(dx, dy, 2.6, 0, Math.PI*2); cx.fill(); cx.shadowBlur = 0; cx.globalAlpha = 1;
+  }
+  /* labels outside the ball, left or right, with leader lines; never over the ball or each other */
+  cx.font = "10.5px " + getComputedStyle(document.body).fontFamily;
+  const lx = R * 1.18 + 8;
+  for (const side of [-1, 1]){
+    const items = labels.filter(l => l.side === side);
+    spread(items, 10, H - 6, 15);
+    for (const l of items){
+      const x0 = ox + side * lx, max = side > 0 ? W - x0 - 4 : x0 - 4, text = fitText(l.name, max);
+      if (!text) continue;
+      const dx = l.p[0] - ox, dy = l.p[1] - oy, d = Math.hypot(dx, dy) || 1;
+      const ex = ox + dx / d * R * 1.1, ey = oy + dy / d * R * 1.1;
+      cx.strokeStyle = l.col; cx.globalAlpha = l.hot ? .9 : .45; cx.lineWidth = 1;
+      cx.beginPath(); cx.moveTo(l.p[0], l.p[1]); cx.lineTo(ex, ey); cx.lineTo(x0 - side * 4, l.y - 3); cx.stroke();
+      cx.globalAlpha = l.hot ? 1 : .8; cx.fillStyle = l.hot ? "#EAF2FF" : l.col; cx.textAlign = side > 0 ? "left" : "right";
+      cx.fillText(text, x0, l.y); cx.textAlign = "left"; cx.globalAlpha = 1;
+    }
   }
   tick(now);
   requestAnimationFrame(draw);
 }
 
+/* ---------- engine: /api/stream drives the pipeline and the sphere ---------- */
+const RUN_GAP_S = 60, MERGE_S = 5;
+let run = null, seenTs = 0, lastLive = 0, es = null;
+const STAGES = ["prompt", "jev", "decide", "load", "result"];
+const DECIDE = {route: ["route", "am"], shortlist: ["shortlist", "c"], silent: ["silent", "dm"], held_out: ["held out", "vi"]};
+const RESULT = {tests_green: ["tests ✓", "gr"], tests_red: ["tests ✗", "rd"], correction: ["correction", "rd"]};
+function stageX(stage){
+  const el = $("st-" + stage), c = cv.getBoundingClientRect();
+  if (!el) return cv.clientWidth / 2;
+  const r = el.getBoundingClientRect();
+  return r.left + r.width / 2 - c.left;
+}
+function runSkills(){
+  const m = new Map();
+  if (!run || $("pipe").classList.contains("dim")) return m;
+  for (const n of (run.decide && run.decide.skills) || []) m.set(n, "routed");
+  for (const n of run.load || []) m.set(n, "loaded");
+  return m;
+}
+function setStage(id, on, sv, sx, cls){
+  const el = $("st-" + id); if (!el) return;
+  el.classList.toggle("on", !!on);
+  $("sv-" + id).textContent = sv; $("sv-" + id).className = "sv " + (cls || "");
+  $("sx-" + id).textContent = sx;
+  const w = $("w-" + id); if (w) w.classList.toggle("on", !!on);
+}
+function hotStage(id){
+  const el = $("st-" + id), w = $("w-" + id);
+  for (const x of [el, w]) if (x){ x.classList.remove(x === el ? "hot" : "go"); void x.offsetWidth; x.classList.add(x === el ? "hot" : "go"); }
+}
+function paintRun(){
+  const r = run;
+  if (!r){ return; }
+  const j = r.jev, d = r.decide;
+  setStage("prompt", r.prompt, r.prompt ? hhmmss(r.prompt) : "–", r.prompt ? "received" : "not seen");
+  if (j) setStage("jev", true, j.mode === "failed" ? "failed" : (j.ms == null ? "–" : j.ms + " ms") + (j.conf == null ? "" : " · " + j.conf.toFixed(2)),
+                  j.mode === "cache" ? "cache hit" : j.mode === "failed" ? "no answer" : "jev call",
+                  j.mode === "failed" ? "rd" : j.conf != null && j.conf >= GATE_V ? "gr" : "vi");
+  else setStage("jev", false, d ? "skipped" : "–", d && d.mode === "keyless" ? "keyless match" : "–");
+  if (d){ const k = DECIDE[d.kind] || [d.kind, ""]; setStage("decide", true, k[0], d.skills.length ? d.skills.join(", ") : "nothing added", k[1]); }
+  else setStage("decide", false, "–", "–");
+  if (r.load && r.load.length) setStage("load", true, r.load.join(", "), "Skill tool", "c");
+  else setStage("load", false, "–", d ? "not loaded yet" : "–");
+  if (r.result){ const k = RESULT[r.result] || [r.result, ""]; setStage("result", true, k[0], hhmmss(r.last), k[1]); }
+  else setStage("result", false, "–", r.load && r.load.length ? "waiting for tests" : "–");
+}
+function newRun(ts){ run = {start: ts, last: ts, prompt: null, jev: null, decide: null, load: [], result: null}; }
+function apply(ev, animate){
+  const t = ev.ts;
+  if (ev.stage === "prompt_in"){ newRun(t); run.prompt = t; }
+  else if (ev.stage === "jev_read"){
+    if (!run || run.jev || run.decide || t - run.last > RUN_GAP_S){ newRun(t); }
+    if (!run.prompt) run.prompt = t;   /* a Jev read means a prompt came in, even when no turn row was logged */
+    run.jev = {ms: ev.ms, conf: ev.jev_conf, mode: ev.mode}; }
+  else if (ev.stage === "decision"){
+    const d = run && run.decide;
+    if (d && Math.abs(t - d.ts) <= MERGE_S && (ev.mode === "router" || d.mode === "router")){
+      /* the router log and the outcomes log both record the verdict: keep the richer outcomes one */
+      if (ev.mode === "router") return;
+    } else if (!run || d || t - run.last > RUN_GAP_S) newRun(t);
+    if (!run.prompt) run.prompt = t;
+    run.decide = {kind: ev.kind, skills: ev.skills || [], mode: ev.mode, ts: t}; }
+  else if (ev.stage === "loaded"){ if (!run) newRun(t); for (const n of ev.skills || []) if (!run.load.includes(n)) run.load.push(n); }
+  else if (ev.stage === "outcome"){ if (!run) newRun(t); run.result = ev.kind; }
+  else return;
+  run.last = t;
+  if (!animate){ paintRun(); return; }
+  lastLive = performance.now();
+  $("pipe").classList.remove("dim");
+  paintRun();
+  const id = {prompt_in: "prompt", jev_read: "jev", decision: "decide", loaded: "load", outcome: "result"}[ev.stage];
+  hotStage(id);
+  const now = performance.now();
+  if (ev.stage === "jev_read") fx.scan = {t0: now, dur: 950};
+  if (ev.stage === "decision") for (const n of ev.skills || []){ fx.flares.push({name: n, t0: now, col: "#F5B841"}); fx.beams.push({name: n, t0: now, stage: "decide", col: "#F5B841"}); }
+  if (ev.stage === "loaded") for (const n of ev.skills || []){ fx.flares.push({name: n, t0: now, col: "#4FD1E8"}); fx.beams.push({name: n, t0: now, stage: "load", col: "#4FD1E8"}); }
+  engineTag();
+}
+/* live events play one stage at a time so each is visible, even when the hook writes them in one burst */
+const queue = [], GAP = {prompt_in: 500, jev_read: 1000, decision: 900, loaded: 700, outcome: 600};
+let busy = false;
+function pump(){
+  if (busy || !queue.length) return;
+  const ev = queue.shift(); busy = true;
+  apply(ev, true);
+  setTimeout(() => { busy = false; pump(); }, GAP[ev.stage] || 500);
+}
+const IDLE_MS = 30000;
+let streamOk = false;
+function engineTag(){
+  const idle = !lastLive || performance.now() - lastLive > IDLE_MS;
+  if (idle && !$("pipe").classList.contains("dim")) $("pipe").classList.add("dim");
+  const st = streamOk ? '<span class="gr">● stream</span>' : '<span class="rd">reconnecting</span>';
+  const last = run ? " · last " + esc(hhmmss(run.start)) : "";
+  $("en-tag").innerHTML = idle ? `<span class="wait">waiting for next prompt</span>${last} · ${st}` : `running${last} · ${st}`;
+}
+setInterval(engineTag, 1000);
+function connect(){
+  if (!window.EventSource){ streamOk = false; engineTag(); return; }
+  es = new EventSource("/api/stream");
+  es.onopen = () => { streamOk = true; engineTag(); };
+  es.onmessage = m => {
+    let ev; try { ev = JSON.parse(m.data); } catch (e) { return; }
+    if (!ev || typeof ev.ts !== "number") return;
+    if (ev.replay && ev.ts <= seenTs) return;   /* a reconnect replays what we already have */
+    seenTs = Math.max(seenTs, ev.ts);
+    if (ev.replay) apply(ev, false); else { queue.push(ev); pump(); }
+  };
+  es.onerror = () => {
+    streamOk = false; engineTag();
+    if (es.readyState === 2){ es.close(); setTimeout(connect, 3000); }   /* closed for good: reconnect ourselves */
+  };
+}
 /* ---------- panels ---------- */
 function header(s){
   const h = s.header;
@@ -291,6 +513,8 @@ function header(s){
   $("live").className = "dot" + (age != null && age < 600 ? "" : " idle");
   $("h-live").textContent = age != null && age < 600 ? "live" : "idle";
   if (nodeCount !== h.installed) build(h.installed);
+  $("sn-n").textContent = h.installed ? h.installed : "–";
+  GATE_V = h.gate || GATE_V;
   lit = s.recent_skills || {};
   const n = Object.keys(lit).length;
   $("co-big").textContent = h.installed ? h.installed + " skills installed" : "no data yet";
@@ -413,7 +637,7 @@ function bdg(b){
 function insights(s){
   const i = s.insights || {};
   for (const [k, id] of [["jev","jev-ins"],["routing","rt-ins"],["outcomes","oc-ins"],["listing","ls-ins"],["audit","au-ins"]]){
-    $(id).textContent = i[k] || "";
+    $(id).textContent = i[k] || ""; $(id).title = i[k] || "";
   }
 }
 function todo(s){
@@ -427,6 +651,8 @@ function fitTodo(){
   const p = $("todo"), ol = $("td-body");
   p.classList.remove("compact");
   if (ol.scrollHeight > ol.clientHeight + 1) p.classList.add("compact");
+  const h = ol.clientHeight;   /* an item that would be cut in half is hidden instead */
+  for (const li of ol.children) li.style.visibility = li.offsetTop - ol.offsetTop + li.offsetHeight > h + 1 ? "hidden" : "";
 }
 function fitEvents(){
   const ul = $("ev"), h = ul.clientHeight;
@@ -437,7 +663,7 @@ function ignoredMissed(s){
   const ig = s.ignored || [], mi = s.missed || [];
   $("im-tag").textContent = "last " + s.header.days + "d";
   const igT = s.ignored_total == null ? ig.length : s.ignored_total, miT = s.missed_total == null ? mi.length : s.missed_total;
-  $("im-ins").textContent = `${igT} skills shown in 3+ lines (route + shortlist) but never loaded; ${miT} loaded first where skill-router suggested something else.`;
+  $("im-ins").title = $("im-ins").textContent = `${igT} skills shown in 3+ lines (route + shortlist) but never loaded; ${miT} loaded first where skill-router suggested something else.`;
   const ROWS = 5;
   const count = (n, total) => n >= total ? `all ${total}` : `${n} of ${total}`;
   const list = (rows, total, head, val, tip) => `<div><div class="lbl h">${head} · ${count(Math.min(ROWS, rows.length), total)}</div>` + (rows.length ? rows.slice(0, ROWS).map(r =>
@@ -465,6 +691,7 @@ async function poll(){
 render(JSON.parse($("boot").textContent));
 requestAnimationFrame(draw);
 setTimeout(poll, 3000);
+connect();
 </script>
 </body>
 </html>
