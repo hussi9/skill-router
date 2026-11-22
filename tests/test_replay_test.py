@@ -197,6 +197,9 @@ def test_command_setups_identical_but_model_and_advisor() -> None:
     sb = json.loads(b[b.index("--settings") + 1])
     assert sa.pop("advisorModel") == "opus" and "advisorModel" not in sb
     assert sa == sb and sa["disableAllHooks"] is True
+    nudge = a.index("--append-system-prompt")
+    assert "advisor" in a[nudge + 1] and "--append-system-prompt" not in b
+    a = a[:nudge] + a[nudge + 2:]
     strip = lambda c: [x for i, x in enumerate(c)  # noqa: E731
                        if x not in ("sonnet", "opus") and not x.startswith("{")]
     assert strip(a) == strip(b)
@@ -459,3 +462,22 @@ def test_scratch_clones_live_outside_claude_config(tmp_path: Path) -> None:
         assert not str(root.resolve()).startswith(str((rt.HOME / ".claude").resolve()))
     finally:
         root.rmdir()
+
+
+def test_nudge_can_be_turned_off_and_is_recorded() -> None:
+    a = rt.command("A", max_budget=1.0, nudge=False)
+    assert "--append-system-prompt" not in a
+    assert "advisor_nudge" in rt.ROW_FIELDS
+
+
+def test_advisor_calls_counted_from_server_tool_blocks() -> None:
+    events = [{"type": "assistant", "message": {"id": "m1", "model": "claude-sonnet-5-5", "content": [
+                  {"type": "server_tool_use", "name": "advisor", "id": "a1"}]}},
+              {"type": "assistant", "message": {"id": "m1", "model": "claude-sonnet-5-5", "content": [
+                  {"type": "server_tool_use", "name": "advisor", "id": "a1"}]}},  # same block repeated
+              {"type": "assistant", "message": {"id": "m2", "model": "claude-sonnet-5-5", "content": [
+                  {"type": "server_tool_use", "name": "advisor", "id": "a2"},
+                  {"type": "server_tool_use", "name": "web_search", "id": "w1"}]}},
+              {"type": "result", "is_error": False, "usage": {"iterations": [{"type": "message"}]},
+               "modelUsage": {"claude-sonnet-5-5": {"costUSD": 0.1}, "claude-opus-5-5": {"costUSD": 0.2}}}]
+    assert rt.parse_run(json.dumps(events))["advisor_calls"] == 2

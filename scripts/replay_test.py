@@ -71,7 +71,8 @@ MAX_PROMPT_CHARS = 6000
 
 ROW_FIELDS = ("run_id", "task_id", "session_id", "prompt_id", "cls", "setup", "setup_label",
               "executor", "models", "advisor_calls", "cost_usd", "judge_cost_usd", "duration_s",
-              "turns", "status", "verdict", "judge", "confidence", "ran_first", "effort", "ts")
+              "turns", "status", "verdict", "judge", "confidence", "ran_first", "effort",
+              "advisor_nudge", "ts")
 
 # Prompt words that point at outside effects. Over-blocking is fine: the pool is large.
 SIDE_EFFECT = re.compile(
@@ -340,9 +341,21 @@ def _settings(setup: Optional[str]) -> str:
     return json.dumps(s, sort_keys=True)
 
 
-def command(setup: str, max_budget: float, claude: str = "claude") -> list[str]:
-    """The maker command: identical for both setups except the model and the advisor."""
-    return [claude, "-p", "--restricted", "--tools", TOOLS, "--strict-mcp-config",
+# In -p mode Sonnet has the advisor tool and its standard guidance, yet made 0 calls in
+# 12 replays (and 0 in the owner's first interactive Sonnet turns). Without a nudge the
+# test measures plain Sonnet, not "Sonnet + advisor". The nudge goes to advisor setups only.
+ADVISOR_NUDGE = (
+    "Advisor use for this task: after orienting (reading the files the request touches), call "
+    "the advisor tool before your first edit or before committing to your answer, and call it "
+    "again before you declare the task done. Skip it only for a one-line factual answer.")
+
+
+def command(setup: str, max_budget: float, claude: str = "claude", nudge: bool = True) -> list[str]:
+    """The maker command: identical for both setups except the model and the advisor
+    (setting plus, by default, the nudge that makes Sonnet actually use it)."""
+    extra = (["--append-system-prompt", ADVISOR_NUDGE]
+             if nudge and SETUPS[setup]["advisor"] else [])
+    return [claude, "-p", *extra, "--restricted", "--tools", TOOLS, "--strict-mcp-config",
             "--mcp-config", '{"mcpServers":{}}', "--no-session-persistence",
             "--permission-mode", "acceptEdits", "--permission-prompts", "none",
             "--output-format", "json", "--max-budget-usd", f"{max_budget:.2f}",
@@ -376,9 +389,14 @@ def parse_run(raw: str) -> dict:
     mu = res.get("modelUsage") or {}
     out["cost_usd"] = round(sum(float((v or {}).get("costUSD") or 0) for v in mu.values()), 6)
     out["models"] = sorted({f for f in (um.family(k) for k in mu) if f})
+    # Advisor calls are `server_tool_use` blocks named advisor in the assistant events; the
+    # result's usage.iterations covers only the last message, so it undercounts.
     iters = ((res.get("usage") or {}).get("iterations")) or []
-    out["advisor_calls"] = sum(1 for it in iters if isinstance(it, dict)
-                               and it.get("type") == "advisor_message")
+    from_iters = sum(1 for it in iters if isinstance(it, dict) and it.get("type") == "advisor_message")
+    ids = {b.get("id") or f"{i}:{j}" for i, e in enumerate(events) if e.get("type") == "assistant"
+           for j, b in enumerate((e.get("message") or {}).get("content") or [])
+           if isinstance(b, dict) and b.get("type") == "server_tool_use" and b.get("name") == "advisor"}
+    out["advisor_calls"] = max(from_iters, len(ids))
     out["turns"] = int(res.get("num_turns") or 0)
     out["duration_s"] = round(float(res.get("duration_ms") or 0) / 1000, 1)
     out["final_text"] = str(res.get("result") or "")
@@ -481,13 +499,13 @@ def scratch_dir(tid: str) -> Path:
 
 
 def run_setup(task: dict, setup: str, work: Path, max_budget: float, timeout: int,
-              claude: str = "claude", scratch: Optional[Path] = None) -> dict:
+              claude: str = "claude", scratch: Optional[Path] = None, nudge: bool = True) -> dict:
     clone = (scratch or work) / setup
     gitdir = prepare_clone(task["repo_top"], task["commit"], clone)
     fingerprint = git_fingerprint(gitdir)
     t0 = time.time()
     try:
-        p = subprocess.run(command(setup, max_budget, claude), input=build_prompt(task), cwd=clone,
+        p = subprocess.run(command(setup, max_budget, claude, nudge), input=build_prompt(task), cwd=clone,
                            capture_output=True, text=True, timeout=timeout)
         raw = p.stdout
         parsed = parse_run(raw)
@@ -747,7 +765,8 @@ def replay_task(task: dict, i: int, run_dir: Path, args: argparse.Namespace) -> 
     try:
         for setup in order:
             print(f"  [{task['task_id']}] {task['cls']}: setup {setup} …", file=sys.stderr, flush=True)
-            results[setup] = run_setup(task, setup, work, args.budget, args.timeout, args.claude, scratch)
+            results[setup] = run_setup(task, setup, work, args.budget, args.timeout, args.claude, scratch,
+                                       not args.no_nudge)
         base_ok = None
         if not args.no_tests:
             base = scratch / "base"
@@ -768,7 +787,10 @@ def replay_task(task: dict, i: int, run_dir: Path, args: argparse.Namespace) -> 
     print(f"  [{task['task_id']}] {task['cls']}: verdict {decision['verdict']} via {decision['judge']}"
           f" · A ${results['A']['cost_usd']:.2f} ({results['A']['advisor_calls']} advisor calls)"
           f" · B ${results['B']['cost_usd']:.2f}", file=sys.stderr, flush=True)
-    return rows_for(run_dir.name, task, results, decision, order[0])
+    rows = rows_for(run_dir.name, task, results, decision, order[0])
+    for r in rows:
+        r["advisor_nudge"] = r["setup"] == "A" and not args.no_nudge
+    return rows
 
 
 def _load_tasks(path: Path) -> list[dict]:
@@ -874,6 +896,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             r.add_argument("--parallel", type=int, default=2)
             r.add_argument("--no-tests", action="store_true")
             r.add_argument("--keep-clones", action="store_true")
+            r.add_argument("--no-nudge", action="store_true", help="do not prompt A to use its advisor")
             r.add_argument("--owner-approved", action="store_true")
         else:
             r.add_argument("--run-dir", required=True)
