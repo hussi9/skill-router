@@ -1,5 +1,28 @@
 # Changelog
 
+## v2.3.0 — 2026-11-21
+
+### Blind model replay test
+
+- **`scripts/replay_test.py pick | run | rejudge`**: replays the owner's own past tasks on two setups,
+  A = Sonnet + Opus advisor (the default) and B = Opus, in throwaway clones at the commit the
+  session was on (`claude -p --restricted`: file tools only, no shell, web, MCP, hooks or saved
+  session), verifies each model from the output, records cost from `modelUsage`, and judges each
+  pair blind: run status, then offline tests under a seatbelt sandbox, then a pairwise judge in both
+  label orders (only consistent verdicts count). Only prompts the owner typed, in a git repo, with no
+  outside side effects (screened on prompt words and on the original turn's tools). See
+  `docs/replay-test.md`.
+- **Advice**: `usage_meter` reads `~/.claude/skill_router_replay.jsonl`; at 10 judged tasks per class,
+  replay decides the advice (the cheaper setup if A is not worse in 80%, else Opus). Below that,
+  advice is unchanged. New fields `replay`, `advice[cls].replay`, `advice[cls].source`; nothing removed.
+- **Dashboard**: advice cards show replay progress, verdict counts and cost per task; a banner shows
+  the replay totals. All existing panels and API fields unchanged.
+- **Privacy**: result rows are whitelisted ids, classes, models, costs and verdicts; prompts, replies
+  and diffs stay in a private 0700 folder; `hygiene.py --replay-dir` (in `check.sh`) blocks replayed
+  prompts from commits.
+- **Pilot** (6 tasks): Opus better 3, uncertain 3, Sonnet better or tie 0; A cost $1.04 vs B $3.32.
+  A made no advisor calls; the Haiku judge was inconsistent on half the pairs. No advice changed.
+
 ## v2.2.0 — 2026-11-21
 
 ### Usage meter and model advice

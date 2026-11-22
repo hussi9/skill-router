@@ -96,3 +96,28 @@ advice cards show the replay counts and progress.
 - A Haiku judge is weaker than the makers; the both-orders rule removes position bias but
   not every misjudgement. A stronger independent judge (Fable) needs the owner's approval.
 - Budget rule: pilot ≤ 6 tasks; more than 20 needs the owner's yes (`--owner-approved`).
+
+## Pilot, 2026-11-21
+
+6 tasks × 2 setups, judge Haiku 5.5 (a Fable judge was approved by the owner for the pilot,
+but auto mode refused the `claude -p --model fable` call twice; not retried). Models verified
+from the output on all 12 runs: A executor Sonnet 5.5, B executor Opus 5.5.
+
+| Class | n | Verdict | A $ | B $ |
+|---|---|---|---|---|
+| light | 2 | B better 1, uncertain 1 | 0.04, 0.04 | 0.08, 0.19 |
+| standard | 1 | uncertain | 0.16 | 0.47 |
+| heavy | 1 | B better | 0.07 | 0.22 |
+| path:BUILD | 1 | B better | 0.46 | 1.41 |
+| path:OPERATE | 1 | uncertain | 0.27 | 0.95 |
+| **all** | **6** | **B better 3, uncertain 3, A better or tie 0** | **1.04** | **3.32** |
+
+- **A cost 31% of B** for the same tasks, and finished in about half the time.
+- **A never called its advisor** (0 calls in 6 runs, unprompted), so the pilot compares
+  Sonnet alone with Opus. Whether `-p` mode prompts the advisor like an interactive session
+  is not yet known; interactive Sonnet data is still too thin (3 turns since the switch).
+- **The Haiku judge disagreed with itself** across label orders on half the pairs, and the
+  same light pair was judged "B, 0.7" on a probe run and "uncertain" in the pilot.
+- Plan usage: weekly all-models 5% before and 5% after (the meter reads whole percents);
+  judge cost $0.02.
+- **No advice changed**: every class is far below 10 judged tasks.
