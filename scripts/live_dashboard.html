@@ -183,6 +183,18 @@ main[hidden]{display:none}
 .us-meter{display:grid;grid-template-columns:56px minmax(0,1fr) 52px;gap:8px;align-items:center;font-size:10.5px;font-variant-numeric:tabular-nums}
 .us-track{height:5px;background:#101822;position:relative}
 .us-track i{position:absolute;left:0;top:0;bottom:0}
+.us-replay{display:flex;flex-direction:column;gap:4px;padding:0 0 8px 22px;font-size:10.5px;font-variant-numeric:tabular-nums}
+.us-replay .us-rl{color:#7C8DA3;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase}
+.us-replay .us-meter{grid-template-columns:56px minmax(0,1fr) 52px}
+.us-rseg{display:flex;height:5px;background:#101822;gap:1px}
+.us-rseg i{display:block;min-width:0}
+.us-rlegend{display:flex;flex-wrap:wrap;gap:2px 10px;color:#8FA0B6}
+.us-rlegend span{white-space:nowrap}
+.us-rlegend b{color:var(--text);font-weight:500}
+.us-rcost{color:#8FA0B6}.us-rcost b{color:var(--text);font-weight:500}
+.us-rtag{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan);border:1px solid var(--line);padding:0 4px;margin-left:6px}
+.us-rbanner{margin-bottom:8px}
+@media (max-width:480px){.us-rlegend{gap:2px 8px}.us-rbanner .us-chip{white-space:normal}}
 .us-chart{height:150px;flex:none;cursor:pointer}
 .us-chart .col{cursor:pointer}
 .us-chart .col.sel{outline:1px solid var(--hi);outline-offset:1px}
@@ -984,20 +996,55 @@ function classes(u){
       return `<details data-us-key="${esc(key)}"${open.has(key) ? " open" : ""}><summary title="${esc(k)}"><span>${esc(name)}<span class="us-tag">${esc(kind)}</span></span><span class="us-r us-hide">${esc(v.turns.toLocaleString())}</span><span class="us-r am">${esc(usd(v.cost))}</span><span class="us-r">${esc(usd(v.turns ? v.cost / v.turns : 0))}</span><span class="us-r ${v.ok_rate >= .9 ? "gr" : v.ok_rate >= .8 ? "" : "rd"}">${esc(Math.round(v.ok_rate * 100))}%</span></summary><div class="us-detail">${detail}</div></details>`;
     }).join("");
 }
+let RSET = {A: "sonnet + opus advisor", B: "opus"};   // setup names, from u.replay.setups
+function replayRow(a, R, k){
+  const min = R.min_n || 10, j = R.judged || 0, A = RSET.A, B = RSET.B;
+  const seg = [["a_better", "var(--green)", A + " better"], ["ties", "#5B6B82", "tie"], ["b_better", "var(--amber)", B + " better"], ["uncertain", "#4A5B75", "unsure"]];
+  const tot = seg.reduce((t, x) => t + (R[x[0]] || 0), 0);
+  const bar = tot ? seg.map(x => (R[x[0]] || 0) ? `<i style="flex:${R[x[0]]};background:${x[1]}"></i>` : "").join("") : "";
+  const legend = seg.map(x => `<span><i class="sq" style="background:${x[1]}"></i>${esc(x[2])} <b>${esc(R[x[0]] || 0)}</b></span>`).join("");
+  const cost = (R.cost_a != null || R.cost_b != null) ? `<div class="us-rcost">${esc(A)} <b>${esc(usd(R.cost_a))}</b> vs ${esc(B)} <b>${esc(usd(R.cost_b))}</b> per task</div>` : "";
+  const done = j >= min;
+  return `<div class="us-replay" title="${esc("A = " + A + " · B = " + B)}"><span class="us-rl">replay · same task, both ways</span>`
+    + `<div class="us-meter" title="${esc(j + " of " + min + " judged tasks needed")}"><span>judged</span><span class="us-track"><i style="width:${Math.min(1, j / min) * 100}%;background:${done ? "var(--green)" : "var(--cyan)"}"></i></span><span class="us-r ${done ? "gr" : ""}">${esc(Math.min(j, 9999))}/${esc(min)}</span></div>`
+    + (bar ? `<div class="us-rseg" role="img" aria-label="${esc(A + " better, tie, " + B + " better, unsure counts")}">${bar}</div>` : "")
+    + `<div class="us-rlegend">${legend}</div>${cost}</div>`;
+}
+function replaySentence(R){
+  const min = R.min_n || 10, j = R.judged || 0, A = RSET.A[0].toUpperCase() + RSET.A.slice(1);
+  const good = R.not_worse_rate == null ? null : Math.round(R.not_worse_rate * j);
+  const head = "Replay test: same task run both ways and judged blind. ";
+  if (!j) return head + "No task has been judged yet; needs " + min + " before it changes the advice.";
+  const tail = j >= min ? " That is enough to set the advice." : " Needs " + min + " before it changes the advice.";
+  return head + A + " was as good or better in " + (good == null ? "?" : good) + " of " + j + " judged task" + (j === 1 ? "" : "s") + "." + tail;
+}
+function replayBanner(u){
+  const R = u && u.replay;
+  if (!R || !R.tasks) return "";
+  const A = RSET.A, B = RSET.B, c = R.cost || {};
+  return `<div class="us-chips us-rbanner"><span class="us-chip">Replay test · <b>${esc(R.judged || 0)}</b> of ${esc(R.tasks)} tasks judged blind</span><span class="us-chip">${esc(A)} <b>${esc(usd(c.A))}</b></span><span class="us-chip">${esc(B)} <b>${esc(usd(c.B))}</b></span><span class="us-chip dm">total, API-equivalent</span></div>`;
+}
 function advice(u){
+  if (u.replay && u.replay.setups) RSET = {A: u.replay.setups.A || RSET.A, B: u.replay.setups.B || RSET.B};
   const rows = Object.entries(u.advice || {}), need = u.min_n || 30;
   const n = rows.filter(([, a]) => a.advice).length;
-  $("us-ad-tag").textContent = rows.length ? `${n} of ${rows.length} advised · bar ${need} turns per model` : "";
-  if (!rows.length){ $("us-ad-body").innerHTML = '<div class="nodata">no interactive turns to compare yet</div>'; return; }
+  const rtag = u.replay && u.replay.tasks ? ` · replay ${u.replay.tasks} task${u.replay.tasks === 1 ? "" : "s"}` : "";
+  $("us-ad-tag").textContent = rows.length ? `${n} of ${rows.length} advised · bar ${need} turns per model${rtag}` : (rtag ? rtag.slice(3) : "");
+  const banner = replayBanner(u);
+  if (!rows.length){ $("us-ad-body").innerHTML = banner + '<div class="nodata">no interactive turns to compare yet</div>'; return; }
   const order = a => a.advice ? 0 : /insufficient/.test(a.reason) ? 1 : 2;
   rows.sort((x, y) => order(x[1]) - order(y[1]) || x[0].localeCompare(y[0]));
-  $("us-ad-body").innerHTML = rows.map(([k, a]) => {
+  $("us-ad-body").innerHTML = banner + rows.map(([k, a]) => {
     const [name, kind] = clsName(k), key = "adv:" + k;
     const broad = /too broad/.test(a.reason), single = /only one model/.test(a.reason);
-    const verdict = a.advice ? `<span class="gr">use ${esc(a.advice)}</span>` : broad ? '<span class="dm">not compared · mixed tasks</span>' : single ? '<span class="dm">one model seen</span>' : '<span class="am">gathering evidence</span>';
-    const models = Object.entries(a.models).sort((x, y) => y[1].n - x[1].n);
+    const models0 = Object.entries(a.models || {}), rOnly = !models0.length && !!a.replay;
+    const rtagH = a.source === "replay" ? '<span class="us-rtag">replay</span>' : "";
+    const verdict = a.advice ? `<span class="gr">use ${esc(a.advice)}</span>${rtagH}` : broad ? '<span class="dm">not compared · mixed tasks</span>' : rOnly ? '<span class="am">replay only</span>' : single ? '<span class="dm">one model seen</span>' : '<span class="am">gathering evidence</span>';
+    const models = Object.entries(a.models || {}).sort((x, y) => y[1].n - x[1].n);
     const meters = broad ? "" : `<div class="us-meters">${models.map(([f, m]) => `<div class="us-meter" title="${esc(f + ": " + m.n + " of " + need + " turns needed")}"><span>${famDot(f)}${esc(f)}</span><span class="us-track"><i style="width:${Math.min(1, m.n / need) * 100}%;background:${m.n >= need ? "var(--green)" : FAM[f] || FAM.other}"></i></span><span class="us-r ${m.n >= need ? "gr" : ""}">${esc(Math.min(m.n, 9999))}/${esc(need)}</span></div>`).join("")}</div>`;
-    return `<details data-us-key="${esc(key)}"${open.has(key) ? " open" : ""}><summary><span>${esc(name)}<span class="us-tag">${esc(kind)}</span></span><span>${verdict}</span></summary>${meters}<div class="us-detail"><div>${esc(a.reason)}</div><table><thead><tr><th>model</th><th>ok rate</th><th>$/turn</th></tr></thead><tbody>${models.map(([f, m]) => `<tr><td>${famDot(f)}${esc(f)}</td><td>${esc(Math.round(m.ok_rate * 100))}%</td><td>${esc(usd(m.cost_per_turn))}</td></tr>`).join("")}</tbody></table><div>A reading, not a switch: nothing changes a model by itself. Hard work went to stronger models on purpose, so treat advice as a lead to test.</div></div></details>`;
+    const rrow = a.replay ? replayRow(a, a.replay, k) : "";
+    const rsent = a.replay ? `<div>${esc(replaySentence(a.replay))}</div>` : "";
+    return `<details data-us-key="${esc(key)}"${open.has(key) ? " open" : ""}><summary><span>${esc(name)}<span class="us-tag">${esc(kind)}</span></span><span>${verdict}</span></summary>${meters}${rrow}<div class="us-detail"><div>${esc(a.reason)}</div>${rsent}${models.length ? `<table><thead><tr><th>model</th><th>ok rate</th><th>$/turn</th></tr></thead><tbody>${models.map(([f, m]) => `<tr><td>${famDot(f)}${esc(f)}</td><td>${esc(Math.round(m.ok_rate * 100))}%</td><td>${esc(usd(m.cost_per_turn))}</td></tr>`).join("")}</tbody></table>` : ""}<div>A reading, not a switch: nothing changes a model by itself. Hard work went to stronger models on purpose, so treat advice as a lead to test.</div></div></details>`;
   }).join("");
 }
 function daily(u){

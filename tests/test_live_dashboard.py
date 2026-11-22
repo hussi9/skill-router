@@ -432,3 +432,28 @@ def test_page_has_usage_view_and_keeps_every_panel() -> None:
         assert f'id="{sid}"' in html, sid
     assert 'id="usage-view"' in html and "/api/usage?days=" in html
     assert "a weight, not a bill" in html
+
+
+def test_page_renders_replay_evidence_in_advice_cards() -> None:
+    html = ld.HTML
+    # rendering hooks introduced for the blind replay test
+    assert "function replayRow(" in html and "function replayBanner(" in html
+    assert "us-replay" in html and "us-rseg" in html
+    assert "u.replay" in html and "a.replay" in html and "a.source" in html
+    # plain-language explanation, min_n meter, verdict wording
+    assert "judged blind" in html and "replay only" in html
+    assert "min_n" in html and "per task" in html
+    # older API without u.replay must stay safe
+    assert "u.replay &&" in html
+
+
+def test_replay_addition_keeps_every_existing_panel_and_id() -> None:
+    html = ld.HTML
+    for sid in ("todo", "jev", "sphere", "engine", "outcomes", "events",
+                "routing", "listing", "audit", "top", "ignored",
+                "usage-view", "us-advice", "us-ad-tag", "us-ad-body",
+                "us-classes", "us-daily", "us-quota"):
+        assert f'id="{sid}"' in html, sid
+    assert "a weight, not a bill" in html
+    assert "gathering evidence" in html and "one model seen" in html
+    assert "A reading, not a switch" in html
