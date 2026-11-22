@@ -46,7 +46,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
@@ -414,9 +414,46 @@ def prepare_clone(top: str, commit: str, dest: Path) -> None:
     subprocess.run(["git", "remote", "remove", "origin"], cwd=dest, capture_output=True)
 
 
+# After a maker has run, the clone is untrusted: git must not run its hooks, monitors,
+# external diff tools or text filters, whatever the clone's config says.
+SAFE_GIT = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=", "-c", "diff.external=",
+            "-c", "core.attributesFile=/dev/null", "--no-pager"]
+_SECRET_ENV = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH|SESSION|COOKIE|DOPPLER|"
+                         r"^AWS_|^GH_|^GITHUB_|^ANTHROPIC|^OPENAI|^SSH_", re.IGNORECASE)
+
+
+def safe_git(args: list[str]) -> list[str]:
+    return ["git", *SAFE_GIT, *args]
+
+
+def scrubbed_env(env: Optional[dict] = None) -> dict:
+    """The environment minus anything that looks like a credential or an agent socket."""
+    env = dict(os.environ if env is None else env)
+    return {k: v for k, v in env.items() if not _SECRET_ENV.search(k)}
+
+
+def git_fingerprint(clone: Path) -> str:
+    """Hash of .git/config and every hook: a maker must not have changed either."""
+    h = hashlib.sha256()
+    for p in [clone / ".git" / "config", *sorted((clone / ".git" / "hooks").glob("*"))]:
+        h.update(str(p.name).encode())
+        try:
+            h.update(p.read_bytes())
+        except OSError:
+            h.update(b"-")
+    return h.hexdigest()
+
+
 def git_diff(clone: Path, commit: str) -> str:
-    subprocess.run(["git", "add", "-A"], cwd=clone, capture_output=True, timeout=300)
-    return _git(["diff", "--cached", "--no-color", commit], str(clone), timeout=300) or ""
+    env = {**scrubbed_env(), "GIT_CONFIG_NOSYSTEM": "1"}
+    subprocess.run(safe_git(["add", "-A"]), cwd=clone, capture_output=True, timeout=300, env=env)
+    try:
+        p = subprocess.run(safe_git(["diff", "--cached", "--no-color", "--no-ext-diff", "--no-textconv",
+                                     commit]), cwd=clone, capture_output=True, text=True, timeout=300,
+                           env=env)
+    except subprocess.TimeoutExpired:
+        return ""
+    return p.stdout if p.returncode == 0 else ""
 
 
 def _private_dir(path: Path) -> Path:
@@ -429,6 +466,7 @@ def run_setup(task: dict, setup: str, work: Path, max_budget: float, timeout: in
               claude: str = "claude") -> dict:
     clone = work / setup
     prepare_clone(task["repo_top"], task["commit"], clone)
+    fingerprint = git_fingerprint(clone)
     t0 = time.time()
     try:
         p = subprocess.run(command(setup, max_budget, claude), input=build_prompt(task), cwd=clone,
@@ -443,7 +481,11 @@ def run_setup(task: dict, setup: str, work: Path, max_budget: float, timeout: in
     if parsed["status"] == "ok" and not ok:
         parsed["status"] = "mismatch"
     parsed["verify"] = why
-    parsed["diff"] = git_diff(clone, task["commit"])
+    if git_fingerprint(clone) != fingerprint:
+        parsed["status"], parsed["verify"] = "mismatch", "git config or hooks changed by the run"
+        parsed["diff"] = ""  # never run git in a clone whose config the maker touched
+    else:
+        parsed["diff"] = git_diff(clone, task["commit"])
     (work / f"{setup}.out.json").write_text(raw)
     (work / f"{setup}.diff").write_text(parsed["diff"])
     return parsed
@@ -452,8 +494,14 @@ def run_setup(task: dict, setup: str, work: Path, max_budget: float, timeout: in
 # ---- objective check -------------------------------------------------------------
 
 def _sandbox_profile(clone: Path) -> str:
-    return ("(version 1)(allow default)(deny network-outbound)"
-            "(allow network-outbound (remote unix-socket))"
+    """Seatbelt profile for running model-edited tests: no network at all, writes only in the
+    clone and temp folders, and no program but Python may be started."""
+    py = os.path.realpath(sys.executable)
+    return ("(version 1)(allow default)"
+            "(deny network*)"
+            "(deny process-exec)"
+            f'(allow process-exec (literal "{py}") (literal "{sys.executable}") '
+            f'(subpath "{os.path.realpath(sys.base_prefix)}"))'
             "(deny file-write*)"
             f'(allow file-write* (subpath "{clone.resolve()}") (subpath "/private/tmp") '
             '(subpath "/private/var/folders") (literal "/dev/null") (literal "/dev/tty"))')
@@ -470,9 +518,9 @@ def tests_pass(clone: Path, timeout: int = 300) -> Optional[bool]:
     if not has_pytest(clone) or not shutil.which("sandbox-exec"):
         return None
     try:
-        p = subprocess.run(["sandbox-exec", "-p", _sandbox_profile(clone), sys.executable, "-m",
+        p = subprocess.run(["sandbox-exec", "-p", _sandbox_profile(clone), sys.executable, "-P", "-m",
                             "pytest", "-q", "-x", "-p", "no:cacheprovider"], cwd=clone,
-                           capture_output=True, text=True, timeout=timeout)
+                           capture_output=True, text=True, timeout=timeout, env=scrubbed_env())
     except subprocess.TimeoutExpired:
         return False
     return p.returncode == 0
@@ -715,15 +763,17 @@ def cmd_run(args: argparse.Namespace) -> int:
     run_dir = Path(args.tasks).resolve().parent
     before = read_quota()
     t0 = time.time()
+    rows: list[dict] = []
     with ThreadPoolExecutor(max_workers=max(1, args.parallel)) as pool:
         futures = [pool.submit(replay_task, t, i, run_dir, args) for i, t in enumerate(tasks)]
-        rows: list[dict] = []
-        for f in futures:
+        for f in as_completed(futures):
             try:
-                rows += f.result()
+                got = f.result()
             except Exception as ex:  # noqa: BLE001 — one broken task must not lose the others
                 print(f"  task failed: {type(ex).__name__}: {ex}", file=sys.stderr)
-    write_rows(Path(args.out), rows)
+                continue
+            write_rows(Path(args.out), got)  # each task lands as soon as it is judged
+            rows += got
     after = read_quota()
     manifest = {"tasks": len(tasks), "rows": len(rows), "wall_s": round(time.time() - t0),
                 "quota_before": before, "quota_after": after, "judge": args.judge,

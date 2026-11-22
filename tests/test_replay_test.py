@@ -346,3 +346,71 @@ def test_stratify_total_round_robin_fills_from_big_classes() -> None:
     assert len(got) == 4
     assert [t["cls"] for t in got].count("light") == 1  # every class first, then refill
     assert got[0]["cls"] == "light" and len({t["task_id"] for t in got}) == 4
+
+
+def test_run_writes_each_task_as_it_finishes(tmp_path: Path, monkeypatch) -> None:
+    tasks = [{"task_id": f"t{i}", "session_id": "s", "prompt_id": f"p{i}", "cls": "heavy"}
+             for i in range(2)]
+    tf = tmp_path / "run1" / "tasks.json"
+    tf.parent.mkdir()
+    tf.write_text(json.dumps({"tasks": tasks}))
+
+    def fake(task, i, run_dir, args):
+        if i == 1:
+            raise RuntimeError("boom")
+        return [{"task_id": task["task_id"], "setup": s, "verdict": "tie", "cost_usd": 0.1,
+                 "cls": "heavy"} for s in ("A", "B")]
+
+    monkeypatch.setattr(rt, "replay_task", fake)
+    monkeypatch.setattr(rt, "read_quota", lambda *a: None)
+    out = tmp_path / "replay.jsonl"
+    assert rt.main(["run", "--tasks", str(tf), "--out", str(out), "--parallel", "1"]) == 0
+    rows = [json.loads(x) for x in out.read_text().splitlines()]
+    assert [r["task_id"] for r in rows] == ["t0", "t0"]
+
+
+def test_sandbox_profile_is_tight(tmp_path: Path) -> None:
+    prof = rt._sandbox_profile(tmp_path)
+    assert "(deny network*)" in prof and "unix-socket" not in prof
+    assert "(deny process-exec)" in prof and "(deny file-write*)" in prof
+    assert str(tmp_path.resolve()) in prof
+
+
+def test_scrubbed_env_drops_secrets() -> None:
+    env = rt.scrubbed_env({"PATH": "/bin", "HOME": "/h", "ANTHROPIC_API_KEY": "x", "GH_TOKEN": "y",
+                           "SSH_AUTH_SOCK": "/s", "DOPPLER_TOKEN": "z", "AWS_SECRET_ACCESS_KEY": "w",
+                           "MY_PASSWORD": "p"})
+    assert env == {"PATH": "/bin", "HOME": "/h"}
+
+
+def test_git_safe_flags_disable_hooks_and_filters() -> None:
+    cmd = rt.safe_git(["diff", "--cached"])
+    joined = " ".join(cmd)
+    for flag in ("core.hooksPath=/dev/null", "core.fsmonitor=", "diff.external=", "--no-pager"):
+        assert flag in joined
+
+
+def test_git_fingerprint_detects_config_or_hook_change(tmp_path: Path) -> None:
+    _git_repo(tmp_path / "r")
+    r = tmp_path / "r"
+    before = rt.git_fingerprint(r)
+    assert rt.git_fingerprint(r) == before
+    with open(r / ".git" / "config", "a") as fh:
+        fh.write("[core]\n\tfsmonitor = evil\n")
+    assert rt.git_fingerprint(r) != before
+    after_cfg = rt.git_fingerprint(r)
+    (r / ".git" / "hooks" / "pre-commit").write_text("#!/bin/sh\n")
+    assert rt.git_fingerprint(r) != after_cfg
+
+
+@pytest.mark.skipif(not rt.shutil.which("sandbox-exec"), reason="macOS seatbelt only")
+def test_tests_pass_runs_offline_and_blocks_exec(tmp_path: Path) -> None:
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_ok.py").write_text("def test_ok():\n    assert 1 + 1 == 2\n")
+    assert rt.tests_pass(tmp_path, timeout=120) is True
+    (tmp_path / "tests" / "test_net.py").write_text(
+        "import socket\n\ndef test_net():\n    socket.create_connection(('1.1.1.1', 80), timeout=3)\n")
+    assert rt.tests_pass(tmp_path, timeout=120) is False
+    (tmp_path / "tests" / "test_net.py").write_text(
+        "import subprocess\n\ndef test_sh():\n    subprocess.run(['/bin/echo', 'x'], check=True)\n")
+    assert rt.tests_pass(tmp_path, timeout=120) is False
