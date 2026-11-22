@@ -50,14 +50,18 @@ line's last plan-limit snapshot (`five_hour`, `seven_day` percent used, `model`,
 | `top_sessions` | the 10 costliest sessions: `session_id`, `project` (transcript folder with the home prefix removed), `turns`, `cost`, `main_cost`, `subagent_cost`, `advisor_cost`, `model` (family with the most executor cost) |
 | `advisor_calls` | advisor calls in main sessions |
 | `min_n` | turns each model needs before a class gets advice (the progress bars) |
+| `replay` | paired replay evidence ([replay-test.md](replay-test.md)): `tasks`, `judged`, `runs`, `min_n` (10), `not_worse` (0.8), `setups`, `cost` per setup, `judge_cost`, `classes` per class |
+| `advice[cls].replay` | that class's replay counts: `tasks`, `judged`, `a_better`, `b_better`, `ties`, `uncertain`, `void`, `not_worse_rate`, `cost_a`, `cost_b`, `advisor_calls_a`, `advice`, `reason` |
+| `advice[cls].source` | where the advice comes from: `replay`, `observed`, or `null` (none) |
 
 ## What it does not do (yet)
 
 - **It does not change any model.** The advice is a reading. Sub-agent dispatch
   (`task_brief.py`) still uses the Jev tier map.
 - **Observational bias.** Models were chosen on purpose (hard work went to Opus),
-  so a model's ok rate partly reflects the tasks it got. Treat advice as a lead to
-  test, not proof. Broad classes (`unknown`, `path:SKIP`) never get advice for this
+  so a model's ok rate partly reflects the tasks it got. Treat observed advice as a
+  lead to test, not proof. The **blind replay test** ([replay-test.md](replay-test.md))
+  is that test: once a class has 10 judged replay tasks, replay decides its advice. Broad classes (`unknown`, `path:SKIP`) never get advice for this
   reason, and only your own interactive prompts count: automated `claude -p` and
   SDK runs are costed but excluded from advice.
 - **The quality signal is coarse.** Corrections and tool errors miss silent

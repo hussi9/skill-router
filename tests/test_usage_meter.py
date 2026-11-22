@@ -369,3 +369,99 @@ class LearnHook(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _replay_task(tid, cls, verdict, cost_a=0.20, cost_b=0.50, run="r1"):
+    return [{"run_id": run, "task_id": tid, "cls": cls, "setup": s, "verdict": verdict,
+             "cost_usd": c, "status": "ok", "advisor_calls": 1 if s == "A" else 0,
+             "judge_cost_usd": 0.01} for s, c in (("A", cost_a), ("B", cost_b))]
+
+
+class Replay(unittest.TestCase):
+    """Replay verdicts (same task, both setups) outrank observational ok rates."""
+
+    def _obs(self, cls, model, n, ok, cost):
+        return [{"cls": cls, "model": model, "ok": i < ok, "cost": cost} for i in range(n)]
+
+    def _tasks(self, cls, verdicts, **kw):
+        rows = []
+        for i, v in enumerate(verdicts):
+            rows += _replay_task(f"{cls}-{i}", cls, v, **kw)
+        return rows
+
+    def test_load_replay_keeps_latest_row_per_task_and_setup(self):
+        tmp = Path(tempfile.mkdtemp(prefix="um-rp-"))
+        p = tmp / "replay.jsonl"
+        _write(p, _replay_task("t1", "heavy", "uncertain") + _replay_task("t1", "heavy", "A", run="r2"))
+        rows = um.load_replay(p)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual({r["verdict"] for r in rows}, {"A"})
+        self.assertEqual(um.load_replay(tmp / "missing.jsonl"), [])
+
+    def test_summary_counts_and_rates(self):
+        rows = self._tasks("heavy", ["A", "tie", "B", "uncertain", "none"])
+        s = um.replay_summary(rows)["heavy"]
+        self.assertEqual((s["tasks"], s["judged"]), (5, 3))
+        self.assertEqual((s["a_better"], s["ties"], s["b_better"], s["uncertain"], s["void"]),
+                         (1, 1, 1, 1, 1))
+        self.assertAlmostEqual(s["not_worse_rate"], 2 / 3, places=3)
+        self.assertAlmostEqual(s["cost_a"], 0.20)
+        self.assertAlmostEqual(s["cost_b"], 0.50)
+        self.assertIsNone(s["advice"])
+        self.assertIn("3 of 10", s["reason"])
+
+    def test_below_threshold_leaves_observed_advice_unchanged(self):
+        obs = (self._obs("light", "claude-opus-5-5", 40, 39, 0.50)
+               + self._obs("light", "claude-sonnet-5-5", 40, 38, 0.20))
+        plain = um.advise(obs)["light"]
+        rp = um.replay_summary(self._tasks("light", ["B", "B"]))
+        adv = um.advise(obs, replay=rp)["light"]
+        self.assertEqual(adv["advice"], plain["advice"])
+        self.assertEqual(adv["reason"], plain["reason"])
+        self.assertEqual(adv["source"], "observed")
+        self.assertEqual(adv["replay"]["judged"], 2)
+
+    def test_replay_at_threshold_overrides_observed(self):
+        obs = (self._obs("heavy", "claude-opus-5-5", 40, 39, 0.50)
+               + self._obs("heavy", "claude-sonnet-5-5", 40, 38, 0.20))
+        self.assertEqual(um.advise(obs)["heavy"]["advice"], "sonnet")
+        rp = um.replay_summary(self._tasks("heavy", ["B"] * 4 + ["tie"] * 6))  # 60% not worse
+        adv = um.advise(obs, replay=rp)["heavy"]
+        self.assertEqual((adv["advice"], adv["source"]), ("opus", "replay"))
+
+    def test_replay_not_worse_picks_cheaper_measured_setup(self):
+        rp = um.replay_summary(self._tasks("light", ["tie"] * 9 + ["A"]))
+        self.assertEqual(rp["light"]["advice"], "sonnet")
+        dear = um.replay_summary(self._tasks("light", ["tie"] * 10, cost_a=0.9, cost_b=0.5))
+        self.assertEqual(dear["light"]["advice"], "opus")  # advisor made A dearer: no saving
+
+    def test_replay_only_class_gets_an_entry_and_source_everywhere(self):
+        obs = self._obs("light", "claude-sonnet-5-5", 5, 5, 0.2)
+        rp = um.replay_summary(self._tasks("path:BUILD", ["tie"] * 10))
+        adv = um.advise(obs, replay=rp)
+        self.assertEqual(adv["path:BUILD"]["advice"], "sonnet")
+        self.assertEqual(adv["path:BUILD"]["models"], {})
+        self.assertIsNone(adv["light"]["source"])
+        self.assertNotIn("replay", adv["light"])
+
+    def test_build_reads_replay_next_to_router_log(self):
+        tmp = Path(tempfile.mkdtemp(prefix="um-rpb-"))
+        _write(tmp / "projects" / "-x" / "s1.jsonl", [
+            _user("p1", "2026-11-20T10:00:00Z"),
+            _asst("m1", "2026-11-20T10:00:01Z", model="claude-opus-5-5")])
+        _write(tmp / "skill_router_replay.jsonl", self._tasks("heavy", ["A", "tie"]))
+        m = um.build(days=7, projects=tmp / "projects", router_log=tmp / "skill_router_log.jsonl",
+                     jev_log=tmp / "none.jsonl", now="2026-11-21T00:00:00Z")
+        self.assertEqual(m["replay"]["tasks"], 2)
+        self.assertEqual(m["replay"]["min_n"], 10)
+        self.assertAlmostEqual(m["replay"]["cost"]["A"], 0.40)
+        self.assertEqual(m["replay"]["setups"]["A"], "sonnet + opus advisor")
+        self.assertEqual(m["advice"]["heavy"]["replay"]["judged"], 2)
+        self.assertNotIn(SECRET, json.dumps(m))
+
+    def test_build_without_replay_file_has_empty_replay(self):
+        tmp = Path(tempfile.mkdtemp(prefix="um-rpn-"))
+        m = um.build(days=7, projects=tmp / "projects", router_log=tmp / "log.jsonl",
+                     jev_log=tmp / "none.jsonl", now="2026-11-21T00:00:00Z")
+        self.assertEqual(m["replay"]["tasks"], 0)
+        self.assertEqual(m["replay"]["classes"], {})

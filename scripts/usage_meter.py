@@ -65,6 +65,15 @@ BROAD_CLASSES = frozenset({"unknown", "path:SKIP"})
 TOOL_ERROR_LIMIT = 3
 TIER_CONF = 0.6
 
+# Replay evidence (scripts/replay_test.py): the same past task run on two setups and
+# judged blind. It outranks observational ok rates once a class has REPLAY_MIN_N
+# judged tasks. Setup A is the cheaper default, B the stronger one.
+REPLAY_NAME = "skill_router_replay.jsonl"   # lives next to the router log
+REPLAY_MIN_N = 10
+REPLAY_NOT_WORSE = 0.8
+REPLAY_SETUPS = {"A": {"family": "sonnet", "label": "sonnet + opus advisor"},
+                 "B": {"family": "opus", "label": "opus"}}
+
 
 def family(model: Optional[str]) -> Optional[str]:
     """Map a model id such as ``claude-opus-5-5`` to its price family."""
@@ -320,8 +329,74 @@ def mark_quality(turns: list[dict], router: dict) -> list[dict]:
     return turns
 
 
-def advise(rows: list[dict], min_n: int = 30, margin: float = 0.05) -> dict[str, dict]:
-    """Per class: model stats and the cheapest model that is good enough, if any."""
+def load_replay(path: Path) -> list[dict]:
+    """Replay rows, the latest one per (task_id, setup)."""
+    latest: dict[tuple[str, str], dict] = {}
+    for row in _rows(path):
+        if row.get("task_id") and row.get("setup") in REPLAY_SETUPS and row.get("cls"):
+            latest[(row["task_id"], row["setup"])] = row
+    return list(latest.values())
+
+
+def replay_summary(rows: list[dict], min_n: int = REPLAY_MIN_N,
+                   not_worse: float = REPLAY_NOT_WORSE) -> dict[str, dict]:
+    """Per class: paired verdicts, not-worse rate of A, mean cost per setup, and advice.
+
+    A task counts as judged when its verdict is A, B or tie; `uncertain` (the judge
+    disagreed with itself across label orders) and `none` (void pair) are reported
+    but not counted. Advice needs `min_n` judged tasks: when A is not worse in at
+    least `not_worse` of them, the cheaper setup by measured cost wins (the advisor
+    can make A dearer); otherwise B.
+    """
+    tasks: dict[str, dict] = {}
+    for r in rows:
+        t = tasks.setdefault(r["task_id"], {"cls": r["cls"], "verdict": "none", "cost": {},
+                                            "advisor_calls": 0})
+        t["verdict"] = r.get("verdict") or t["verdict"]
+        t["cost"][r["setup"]] = float(r.get("cost_usd") or 0)
+        if r["setup"] == "A":
+            t["advisor_calls"] = int(r.get("advisor_calls") or 0)
+    by: dict[str, list[dict]] = {}
+    for t in tasks.values():
+        by.setdefault(t["cls"], []).append(t)
+    out: dict[str, dict] = {}
+    for cls, ts in sorted(by.items()):
+        count = {v: sum(1 for t in ts if t["verdict"] == v) for v in ("A", "B", "tie", "uncertain", "none")}
+        judged = count["A"] + count["B"] + count["tie"]
+        paired = [t for t in ts if "A" in t["cost"] and "B" in t["cost"]]
+        cost_a = sum(t["cost"]["A"] for t in paired) / len(paired) if paired else None
+        cost_b = sum(t["cost"]["B"] for t in paired) / len(paired) if paired else None
+        rate = (count["A"] + count["tie"]) / judged if judged else None
+        e = {"tasks": len(ts), "judged": judged, "a_better": count["A"], "b_better": count["B"],
+             "ties": count["tie"], "uncertain": count["uncertain"], "void": count["none"],
+             "not_worse_rate": round(rate, 3) if rate is not None else None,
+             "cost_a": round(cost_a, 4) if cost_a is not None else None,
+             "cost_b": round(cost_b, 4) if cost_b is not None else None,
+             "advisor_calls_a": round(sum(t["advisor_calls"] for t in ts) / len(ts), 2),
+             "advice": None, "reason": ""}
+        if judged < min_n:
+            e["reason"] = f"replay: {judged} of {min_n} judged tasks needed"
+        elif rate >= not_worse:
+            pick = "A" if (cost_a or 0) <= (cost_b or 0) else "B"
+            e["advice"] = REPLAY_SETUPS[pick]["family"]
+            e["reason"] = (f"replay: {REPLAY_SETUPS['A']['label']} not worse in {rate:.0%} of "
+                           f"{judged} tasks; {REPLAY_SETUPS[pick]['label']} is cheaper")
+        else:
+            e["advice"] = REPLAY_SETUPS["B"]["family"]
+            e["reason"] = (f"replay: {REPLAY_SETUPS['A']['label']} not worse in only {rate:.0%} of "
+                           f"{judged} tasks (need {not_worse:.0%})")
+        out[cls] = e
+    return out
+
+
+def advise(rows: list[dict], min_n: int = 30, margin: float = 0.05,
+           replay: Optional[dict[str, dict]] = None) -> dict[str, dict]:
+    """Per class: model stats and the cheapest model that is good enough, if any.
+
+    `replay` (from replay_summary) is stronger evidence: a class with replay advice
+    takes it (`source: "replay"`); below the replay threshold the observed advice
+    and reason stay as they are and the replay counts ride along under `replay`.
+    """
     by: dict[str, dict[str, list[dict]]] = {}
     for r in rows:
         fam = family(r.get("model"))
@@ -351,6 +426,14 @@ def advise(rows: list[dict], min_n: int = 30, margin: float = 0.05) -> dict[str,
             entry["reason"] = (f"{pick} ok {solid[pick]['ok_rate']:.0%} vs best {best:.0%} "
                                f"at ${solid[pick]['cost_per_turn']:.3f}/turn")
         out[cls] = entry
+    for entry in out.values():
+        entry["source"] = "observed" if entry["advice"] else None
+    for cls, rp in (replay or {}).items():
+        entry = out.setdefault(cls, {"models": {}, "advice": None, "source": None,
+                                     "reason": "no turns of your own in this class in the window"})
+        entry["replay"] = rp
+        if rp.get("advice"):
+            entry["advice"], entry["source"] = rp["advice"], "replay"
     return out
 
 
@@ -429,12 +512,15 @@ def top_sessions(turns: list[dict], agents: list[dict], limit: int = 10,
 
 def build(days: int = 7, projects: Path = PROJECTS, router_log: Path = ROUTER_LOG,
           jev_log: Path = JEV_LOG, now: Optional[str] = None,
-          min_n: int = 30, margin: float = 0.05, home: Path = HOME) -> dict:
+          min_n: int = 30, margin: float = 0.05, home: Path = HOME,
+          replay_log: Optional[Path] = None) -> dict:
     """Scan, classify, mark quality and advise: the meter's full result.
 
     Dashboard fields (additive): ``cost.total``, ``cost.by_model_all`` (main executor
     plus sub-agent cost by family; main advisor cost stays in ``cost.advisor``),
-    ``daily``, ``top_sessions``, ``advisor_calls`` and ``min_n``.
+    ``daily``, ``top_sessions``, ``advisor_calls``, ``min_n`` and ``replay`` (paired
+    replay evidence from ``replay_log``, default ``skill_router_replay.jsonl`` next to
+    the router log; all runs so far, not limited to the window).
     """
     res = scan(projects, days, now)
     win_end = _when(now) if now else _dt.datetime.now(_dt.timezone.utc)
@@ -461,6 +547,8 @@ def build(days: int = 7, projects: Path = PROJECTS, router_log: Path = ROUTER_LO
         c["turns"] += 1
         c["cost"] += t["cost"]
         c["ok"] += int(t["ok"])
+    replay_rows = load_replay(replay_log or router_log.parent / REPLAY_NAME)
+    replay = replay_summary(replay_rows)
     main_cost = sum(t["cost"] for t in turns)
     sub_cost = sum(a["cost"] for a in res["agents"])
     by_model_all = dict(by_model)
@@ -487,7 +575,15 @@ def build(days: int = 7, projects: Path = PROJECTS, router_log: Path = ROUTER_LO
                    for k, v in sorted(agents_cost.items(), key=lambda kv: -kv[1]["cost"])},
         "automated_cost": round(sum(t["cost"] for t in turns if not t["interactive"]), 2),
         "advice": advise([{k: t[k] for k in ("cls", "model", "ok", "cost", "interactive", "owner")}
-                          for t in turns], min_n=min_n, margin=margin),
+                          for t in turns], min_n=min_n, margin=margin, replay=replay),
+        "replay": {"tasks": len({r["task_id"] for r in replay_rows}),
+                   "judged": sum(c["judged"] for c in replay.values()),
+                   "runs": len(replay_rows), "min_n": REPLAY_MIN_N, "not_worse": REPLAY_NOT_WORSE,
+                   "setups": {k: v["label"] for k, v in REPLAY_SETUPS.items()},
+                   "cost": {s: round(sum(float(r.get("cost_usd") or 0) for r in replay_rows
+                                         if r["setup"] == s), 4) for s in REPLAY_SETUPS},
+                   "judge_cost": round(sum(float(r.get("judge_cost_usd") or 0) for r in replay_rows), 4),
+                   "classes": replay},
     }
 
 
@@ -512,7 +608,19 @@ def render(m: dict) -> str:
             lines.append(f"  {k:<32} {v['runs']:>4}  ${v['cost']:>8.2f}")
     lines += ["", "Model advice (cheapest model that is good enough):"]
     for k, v in m["advice"].items():
-        lines.append(f"  {k:<16} {v['advice'] or '-':<7} {v['reason']}")
+        src = " (replay)" if v.get("source") == "replay" else ""
+        lines.append(f"  {k:<16} {v['advice'] or '-':<7} {v['reason']}{src}")
+    rp = m.get("replay") or {}
+    if rp.get("tasks"):
+        lines += ["", f"Replay test (same task on both setups, judged blind; "
+                      f"A = {rp['setups']['A']}, B = {rp['setups']['B']}):"]
+        for k, c in rp["classes"].items():
+            rate = f"{c['not_worse_rate']:.0%}" if c["not_worse_rate"] is not None else "-"
+            ca = f"${c['cost_a']:.2f}" if c["cost_a"] is not None else "-"
+            cb = f"${c['cost_b']:.2f}" if c["cost_b"] is not None else "-"
+            lines.append(f"  {k:<16} n={c['judged']}/{c['tasks']}  A better {c['a_better']}, tie {c['ties']}, "
+                         f"B better {c['b_better']}, unsure {c['uncertain']}  A not worse {rate}  "
+                         f"A {ca} vs B {cb}/task  {c['reason']}")
     return "\n".join(lines)
 
 
