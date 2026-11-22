@@ -96,6 +96,22 @@ class HygieneTests(unittest.TestCase):
         cases = self._file("cases.json", json.dumps({"cases": [{"prompt": PROMPT}]}))
         self.assertEqual(len(hygiene.load_prompts([cases])), 1)
 
+    def test_replay_tasks_form_loaded(self):
+        tasks = self._file("tasks.json", json.dumps({"tasks": [{"text": PROMPT, "task_id": "t"}]}))
+        self.assertEqual(len(hygiene.load_prompts([tasks])), 1)
+
+    def test_replay_prompt_copied_into_repo_is_caught(self):
+        self._repo()
+        rd = Path(tempfile.mkdtemp(prefix="hyg-replay-")) / "run1"
+        rd.mkdir()
+        (rd / "tasks.json").write_text(json.dumps({"tasks": [{"text": PROMPT}]}))
+        self._file("notes.md", "intro\n" + PROMPT + "\n")
+        r = subprocess.run([sys.executable, str(ROOT / "scripts/hygiene.py"), "--root", str(self.tmp),
+                            "--replay-dir", str(rd.parent)], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("notes.md:2 prompt-window", r.stdout)
+        self.assertNotIn(PROMPT, r.stdout)
+
     def test_zero_prompts_fails(self):
         self._repo()
         d = self.tmp / "docs" / "jev-eval-x"

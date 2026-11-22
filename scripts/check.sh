@@ -43,8 +43,9 @@ else
 fi
 
 step "Hygiene"
-if [ -e .hygiene-patterns ] || ls docs/jev-eval-*/cases.json >/dev/null 2>&1; then
-  python3 scripts/hygiene.py || fail "hygiene — personal identifier or real prompt in a tracked file"
+REPLAY_DIR="$HOME/.claude/skill_router_cache/replay"
+if [ -e .hygiene-patterns ] || ls docs/jev-eval-*/cases.json >/dev/null 2>&1 || [ -d "$REPLAY_DIR" ]; then
+  python3 scripts/hygiene.py --replay-dir "$REPLAY_DIR" || fail "hygiene — personal identifier or real prompt in a tracked file"
 else
   echo "hygiene: no pattern file, skipped"
 fi

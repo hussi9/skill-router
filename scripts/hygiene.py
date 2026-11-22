@@ -51,14 +51,18 @@ def load_patterns(path: Path) -> list[re.Pattern]:
 
 
 def load_prompts(case_files: list[Path]) -> list[str]:
-    """Prompts from case files shaped as a list or {"cases": [...]}."""
+    """Prompts from case files shaped as a list, {"cases": [...]} or replay {"tasks": [{"text"}]}."""
     prompts = []
     for cf in case_files:
         data = json.loads(cf.read_text(encoding="utf-8"))
+        key = "prompt"
         if isinstance(data, dict):
-            data = data.get("cases", [])
+            if "tasks" in data:
+                data, key = data.get("tasks", []), "text"
+            else:
+                data = data.get("cases", [])
         for case in data if isinstance(data, list) else []:
-            prompt = case.get("prompt") if isinstance(case, dict) else None
+            prompt = case.get(key) if isinstance(case, dict) else None
             if isinstance(prompt, str) and tokens(prompt):
                 prompts.append(prompt)
     return prompts
@@ -121,10 +125,14 @@ def tracked_files(root: Path) -> list[Path]:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=str(Path(__file__).resolve().parent.parent))
-    root = Path(ap.parse_args(argv).root)
+    ap.add_argument("--replay-dir", default=None,
+                    help="also block prompts from replay task files (<dir>/*/tasks.json)")
+    args = ap.parse_args(argv)
+    root = Path(args.root)
     pf = root / PATTERN_FILE
     case_files = sorted(root.glob("docs/jev-eval-*/cases.json"))
-    if not pf.exists() and not case_files:
+    replay_files = sorted(Path(args.replay_dir).glob("*/tasks.json")) if args.replay_dir else []
+    if not pf.exists() and not case_files and not replay_files:
         print("hygiene: no pattern file, skipped")
         return 0
     patterns = load_patterns(pf) if pf.exists() else []
@@ -132,7 +140,8 @@ def main(argv=None) -> int:
     if case_files and n_prompts == 0:
         print("hygiene: case files exist but 0 prompts loaded (unknown schema?)")
         return 1
-    hashes = prompt_hashes(case_files)
+    hashes = prompt_hashes(case_files + replay_files)
+    n_replay = len(load_prompts(replay_files))
     try:
         files = tracked_files(root)
     except (subprocess.CalledProcessError, OSError):
@@ -144,7 +153,8 @@ def main(argv=None) -> int:
     if hits:
         print(f"hygiene: {len(hits)} hit(s)")
         return 1
-    print(f"hygiene: clean ({len(patterns)} patterns, {n_prompts} prompts from {len(case_files)} case files)")
+    print(f"hygiene: clean ({len(patterns)} patterns, {n_prompts} prompts from {len(case_files)} case files"
+          + (f", {n_replay} replay prompts" if replay_files else "") + ")")
     return 0
 
 
