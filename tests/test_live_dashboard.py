@@ -276,3 +276,159 @@ def test_state_endpoint_json(tmp_path: Path) -> None:
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+# ---- /api/usage: background usage meter, per-window cache, quota chip ------------------
+
+def _wait(pred, timeout: float = 5.0) -> bool:
+    end = time.time() + timeout
+    while time.time() < end:
+        if pred():
+            return True
+        time.sleep(0.02)
+    return False
+
+
+def test_usage_days_validation() -> None:
+    assert ld.parse_usage_days("days=1") == 1
+    assert ld.parse_usage_days("days=7") == 7
+    assert ld.parse_usage_days("days=30") == 30
+    assert ld.parse_usage_days("") == 7            # missing: the default window
+    assert ld.parse_usage_days("other=1") == 7
+    for bad in ("days=2", "days=abc", "days=-7", "days=7&days=30", "days="):
+        assert ld.parse_usage_days(bad) is None, bad
+
+
+def test_usage_cache_computes_in_background_once() -> None:
+    gate, calls = threading.Event(), []
+
+    def builder(days: int) -> dict:
+        calls.append(days)
+        gate.wait(5)
+        return {"window_days": days, "turns": 3}
+
+    c = ld.UsageCache(builder)
+    assert c.get(7) == {"status": "computing", "days": 7}   # returns at once, never waits
+    assert c.get(7)["status"] == "computing"
+    gate.set()
+    assert _wait(lambda: c.get(7)["status"] == "ready")
+    r = c.get(7)
+    assert r["usage"] == {"window_days": 7, "turns": 3}
+    assert r["refreshing"] is False and r["age_s"] >= 0 and r["computed_at"] > 0
+    assert calls == [7]                                       # one compute per window
+
+
+def test_usage_cache_serves_stale_while_refreshing() -> None:
+    clock = [1000.0]
+    gate = threading.Event()
+    n = [0]
+
+    def builder(days: int) -> dict:
+        n[0] += 1
+        if n[0] > 1:
+            gate.wait(5)
+        return {"n": n[0]}
+
+    c = ld.UsageCache(builder, ttl=600, clock=lambda: clock[0])
+    c.get(30)
+    assert _wait(lambda: c.get(30)["status"] == "ready")
+    clock[0] += 601                                           # past the TTL
+    r = c.get(30)
+    assert r["status"] == "ready" and r["usage"] == {"n": 1} and r["refreshing"] is True
+    gate.set()
+    assert _wait(lambda: c.get(30)["usage"] == {"n": 2})
+
+
+def test_usage_cache_reports_errors_and_retries() -> None:
+    clock = [0.0]
+    fail = [True]
+
+    def builder(days: int) -> dict:
+        if fail[0]:
+            raise OSError("disk")
+        return {"ok": True}
+
+    c = ld.UsageCache(builder, retry=30, clock=lambda: clock[0])
+    c.get(1)
+    assert _wait(lambda: c.get(1)["status"] == "error")
+    assert c.get(1) == {"status": "error", "days": 1, "error": "OSError"}   # type only, no message
+    fail[0] = False
+    assert c.get(1)["status"] == "error"                      # inside the retry wait
+    clock[0] += 31
+    assert c.get(1)["status"] == "computing"
+    assert _wait(lambda: c.get(1)["status"] == "ready")
+
+
+def test_quota_reader(tmp_path: Path) -> None:
+    q = tmp_path / "quota.json"
+    assert ld.read_quota(q, now=100.0) is None                # missing
+    q.write_text("{not json")
+    assert ld.read_quota(q, now=100.0) is None                # malformed
+    q.write_text(json.dumps({"ts": 90.0, "model_id": "claude-sonnet-5-5", "model": "Sonnet 5.5",
+                             "five_hour": 42.04, "seven_day": 180, "session_id": "secret-session"}))
+    r = ld.read_quota(q, now=100.0)
+    assert r == {"five_hour": 42.0, "seven_day": 100.0, "model": "Sonnet 5.5", "age_s": 10.0, "stale": False}
+    assert "secret-session" not in json.dumps(r)
+    r = ld.read_quota(q, now=90.0 + 7 * 86400)
+    assert r["stale"] is True and r["age_s"] == 7 * 86400
+    q.write_text(json.dumps({"ts": 90.0, "model": "Sonnet 5.5", "five_hour": None, "seven_day": None}))
+    r = ld.read_quota(q, now=100.0)
+    assert r["five_hour"] is None and r["seven_day"] is None and r["model"] == "Sonnet 5.5"
+
+
+def test_usage_endpoint(tmp_path: Path) -> None:
+    now = time.time()
+    p = _fixture(tmp_path, now)
+    p = ld.Paths(**{**p.__dict__, "quota": tmp_path / "quota.json", "projects": tmp_path / "projects"})
+    p.quota.write_text(json.dumps({"ts": now, "model": "Opus 5.5", "five_hour": 12.5, "seven_day": 3.0}))
+    gate = threading.Event()
+
+    def builder(days: int) -> dict:
+        gate.wait(10)
+        return {"window_days": days, "turns": 0}
+
+    srv = ld.make_server(0, 7, paths=p, audit=False, usage_builder=builder)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+
+    def get(path: str) -> dict:
+        with urllib.request.urlopen(base + path, timeout=5) as r:
+            assert r.headers["Content-Type"].startswith("application/json")
+            return json.loads(r.read())
+
+    try:
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(base + "/api/usage?days=2", timeout=5)
+        assert e.value.code == 400
+        assert json.loads(e.value.read())["status"] == "error"
+        r = get("/api/usage?days=7")
+        assert r["status"] == "computing" and r["days"] == 7
+        assert r["quota"]["five_hour"] == 12.5
+        t0 = time.time()
+        assert get("/api/state")["jev"]["decisions"] == 5     # state is served while usage computes
+        assert time.time() - t0 < 2
+        gate.set()
+        assert _wait(lambda: get("/api/usage?days=7")["status"] == "ready")
+        assert get("/api/usage?days=7")["usage"]["window_days"] == 7
+        req = urllib.request.Request(base + "/api/usage?days=7", headers={"Host": "evil.example"})
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(req, timeout=5)
+        assert e.value.code == 403
+    finally:
+        gate.set()
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_paths_default_usage_sources() -> None:
+    p = ld.Paths()
+    assert p.projects.name == "projects" and p.quota.name == "quota.json"
+
+
+def test_page_has_usage_view_and_keeps_every_panel() -> None:
+    html = ld.HTML
+    for sid in ("todo", "jev", "sphere", "engine", "outcomes", "events",
+                "routing", "listing", "audit", "top", "ignored"):
+        assert f'id="{sid}"' in html, sid
+    assert 'id="usage-view"' in html and "/api/usage?days=" in html
+    assert "a weight, not a bill" in html

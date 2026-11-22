@@ -241,6 +241,95 @@ class Advice(unittest.TestCase):
         self.assertIsNone(adv["advice"])
 
 
+class DashboardFields(unittest.TestCase):
+    """Additive build() fields the dashboard reads: daily, top_sessions, advisor_calls."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="um-dash-"))
+        self.projects = self.tmp / "projects"
+        self.home = Path("/home/tester")
+        a = self.projects / "-home-tester-work-alpha"
+        b = self.projects / "-home-tester"
+        _write(a / "s1.jsonl", [
+            _user("p1", "2026-11-19T10:00:00Z"),
+            _asst("m1", "2026-11-19T10:00:01Z", model="claude-opus-5-5", out=1_000_000,
+                  advisor="claude-opus-5-5"),
+            _user("p2", "2026-11-20T10:00:00Z"),
+            _asst("m2", "2026-11-20T10:00:01Z", model="claude-sonnet-5-5", out=100_000),
+        ])
+        _write(a / "s1" / "subagents" / "agent-x.jsonl", [
+            _asst("x1", "2026-11-20T10:00:05Z", model="claude-haiku-5-5", out=1_000_000)])
+        (a / "s1" / "subagents" / "agent-x.meta.json").write_text(json.dumps({"agentType": "Explore"}))
+        _write(b / "s2.jsonl", [
+            _user("q1", "2026-11-20T12:00:00Z"),
+            _asst("n1", "2026-11-20T12:00:01Z", model="claude-sonnet-5-5", out=10_000),
+        ])
+        self.m = um.build(days=7, projects=self.projects, router_log=self.tmp / "none.jsonl",
+                          jev_log=self.tmp / "none2.jsonl", now="2026-11-21T00:00:00Z",
+                          home=self.home)
+
+    def test_existing_fields_unchanged(self):
+        for k in ("window_days", "turns", "sessions", "cost", "classes", "agents",
+                  "automated_cost", "advice"):
+            self.assertIn(k, self.m)
+        self.assertEqual(set(self.m["cost"]) >= {"main", "subagents", "advisor", "by_model"}, True)
+        self.assertEqual(self.m["turns"], 3)
+
+    def test_advisor_calls_and_min_n(self):
+        self.assertEqual(self.m["advisor_calls"], 1)
+        self.assertEqual(self.m["min_n"], 30)
+
+    def test_total_and_by_model_all_add_up(self):
+        c = self.m["cost"]
+        self.assertAlmostEqual(c["total"], c["main"] + c["subagents"], places=2)
+        self.assertAlmostEqual(sum(c["by_model_all"].values()) + c["advisor"], c["total"], places=1)
+        self.assertIn("haiku", c["by_model_all"])
+        self.assertNotIn("haiku", c["by_model"])   # main-session view keeps its meaning
+
+    def test_daily_covers_every_utc_day_and_sums_to_total(self):
+        days = [d["day"] for d in self.m["daily"]]
+        self.assertEqual(days[0], "2026-11-14")
+        self.assertEqual(days[-1], "2026-11-21")
+        self.assertEqual(len(days), 8)
+        d19 = next(d for d in self.m["daily"] if d["day"] == "2026-11-19")
+        self.assertAlmostEqual(d19["by_model"]["opus"], 20.0, places=2)
+        self.assertAlmostEqual(d19["advisor"], 4.0, places=2)
+        d20 = next(d for d in self.m["daily"] if d["day"] == "2026-11-20")
+        self.assertIn("haiku", d20["by_model"])
+        self.assertAlmostEqual(sum(d["total"] for d in self.m["daily"]), self.m["cost"]["total"], places=1)
+        empty = next(d for d in self.m["daily"] if d["day"] == "2026-11-15")
+        self.assertEqual((empty["total"], empty["by_model"]), (0.0, {}))
+
+    def test_top_sessions_ranked_with_project_names(self):
+        top = self.m["top_sessions"]
+        self.assertEqual([s["session_id"] for s in top], ["s1", "s2"])
+        s1 = top[0]
+        self.assertEqual(s1["project"], "work-alpha")     # home prefix stripped
+        self.assertEqual(top[1]["project"], "~")
+        self.assertEqual(s1["turns"], 2)
+        self.assertEqual(s1["model"], "opus")
+        self.assertAlmostEqual(s1["cost"], s1["main_cost"] + s1["subagent_cost"], places=2)
+        self.assertGreater(s1["subagent_cost"], 0)
+        self.assertEqual(set(s1), {"session_id", "project", "turns", "cost", "main_cost",
+                                   "subagent_cost", "advisor_cost", "model"})
+
+    def test_top_sessions_limited_to_ten(self):
+        turns = [{"session_id": f"s{i}", "project": "-p", "cost": float(i), "advisor_cost": 0.0,
+                  "model": "claude-sonnet-5-5"} for i in range(15)]
+        top = um.top_sessions(turns, [], limit=10, home=self.home)
+        self.assertEqual(len(top), 10)
+        self.assertEqual(top[0]["session_id"], "s14")
+
+    def test_no_text_leaks_into_new_fields(self):
+        blob = json.dumps({k: self.m[k] for k in ("daily", "top_sessions")})
+        self.assertNotIn(SECRET, blob)
+
+    def test_project_label(self):
+        self.assertEqual(um.project_label("-home-tester-a-b", Path("/home/tester")), "a-b")
+        self.assertEqual(um.project_label("-home-tester", Path("/home/tester")), "~")
+        self.assertEqual(um.project_label("-srv-x", Path("/home/tester")), "-srv-x")
+
+
 class LearnHook(unittest.TestCase):
     def test_learn_models_summarises_meter(self):
         import learn

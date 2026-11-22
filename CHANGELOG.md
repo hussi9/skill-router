@@ -16,6 +16,12 @@
   sub-agents $959, automated SDK runs $882). No task class had enough comparable evidence for advice yet.
   See `docs/usage-meter.md`.
 - Advisory only: no model is changed. 22 new tests.
+- **Live dashboard `usage · models` view** (header switch or `/#usage`): 1/7/30-day toggle, cost by model,
+  main / sub-agent / automated / advisor split, plan-limit chip from the status line snapshot, expandable
+  task-class rows with per-model n / ok rate / $ per turn, advice cards with progress toward the evidence bar,
+  a daily chart and the costliest sessions and sub-agents. `GET /api/usage?days=1|7|30` computes in a
+  background thread with a 10-minute cache and never holds up `/api/state`. All existing panels and
+  `/api/state` fields are unchanged. 16 more tests.
 
 ## v2.1.0 (public) — 2026-11-02
 

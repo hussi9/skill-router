@@ -15,6 +15,12 @@ skill already writes:
     ~/.claude/skill_router_cache/listing/*.json          measured /context listing
     ~/.claude/skill_router_cache/visibility-summary.json visibility plans
 
+GET /api/usage?days=1|7|30 returns the usage meter (scripts/usage_meter.py: API-equivalent
+cost by model, task class and session, plus model advice) and the statusline's plan-limit
+snapshot (skill_router_cache/quota.json). A scan takes 10-30 s, so it runs in a background
+thread, is cached per window for 10 minutes and answers {"status": "computing"} until ready;
+it never holds up /api/state or the stream.
+
 Read-only. Binds 127.0.0.1 and rejects requests whose Host header is not local
 (DNS rebinding). No prompt text leaves this module: only skill names, counts,
 confidences, latencies and timestamps. State is recomputed at most every 3 s;
@@ -29,6 +35,7 @@ import statistics
 import sys
 import threading
 import time
+import urllib.parse
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -48,6 +55,11 @@ STATE_TTL_S = 3.0
 AUDIT_EVERY_S = 600.0
 LOAD_DEDUPE_S = 10.0
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
+USAGE_DAYS = (1, 7, 30)
+USAGE_DEFAULT_DAYS = 7
+USAGE_TTL_S = 600.0
+USAGE_RETRY_S = 30.0
+QUOTA_STALE_S = 15 * 60
 
 
 def _claude() -> Path:
@@ -63,6 +75,8 @@ class Paths:
     listing_dir: Path = field(default_factory=lambda: _claude() / "skill_router_cache" / "listing")
     visibility: Path = field(default_factory=lambda: _claude() / "skill_router_cache" / "visibility-summary.json")
     catalog: Path = field(default_factory=lambda: _claude() / "skill_router_catalog.json")
+    projects: Path = field(default_factory=lambda: _claude() / "projects")
+    quota: Path = field(default_factory=lambda: _claude() / "skill_router_cache" / "quota.json")
 
 
 # ---- readers -------------------------------------------------------------------
@@ -644,6 +658,101 @@ class Stream:
                 self.clients.remove(q)
 
 
+# ---- usage ---------------------------------------------------------------------
+#
+# GET /api/usage?days=1|7|30. The meter reads every transcript in the window (about 11 s
+# for 7 days, 30 s for 30), so one background thread per window computes it, results are
+# cached for USAGE_TTL_S, and after that the old result is served while a new one is
+# computed. Scans run one at a time. Nothing here touches _State.lock.
+
+def parse_usage_days(query: str, default: int = USAGE_DEFAULT_DAYS) -> Optional[int]:
+    """The `days` query value when it is one of USAGE_DAYS, the default when absent, else None."""
+    vals = urllib.parse.parse_qs(query or "", keep_blank_values=True).get("days")
+    if vals is None:
+        return default
+    if len(vals) != 1 or not vals[0].isdigit() or int(vals[0]) not in USAGE_DAYS:
+        return None
+    return int(vals[0])
+
+
+def read_quota(path: Path, now: float) -> Optional[dict]:
+    """The statusline's plan-limit snapshot: percent used per window, model, age. No session id."""
+    d = _json(path)
+    if not d:
+        return None
+
+    def pct(k: str) -> Optional[float]:
+        v = _num(d.get(k))
+        return round(max(0.0, min(100.0, v)), 1) if v is not None else None
+
+    model = d.get("model") or d.get("model_id")
+    ts = _num(d.get("ts"))
+    out = {"five_hour": pct("five_hour"), "seven_day": pct("seven_day"),
+           "model": model[:40] if isinstance(model, str) and model else None,
+           "age_s": max(0.0, now - ts) if ts else None}
+    if out["five_hour"] is None and out["seven_day"] is None and not out["model"]:
+        return None
+    out["stale"] = out["age_s"] is None or out["age_s"] > QUOTA_STALE_S
+    return out
+
+
+class UsageCache:
+    """Per-window usage results computed off the request thread, one scan at a time."""
+
+    def __init__(self, builder: Any, ttl: float = USAGE_TTL_S, retry: float = USAGE_RETRY_S,
+                 clock: Any = time.time) -> None:
+        self.builder, self.ttl, self.retry, self.clock = builder, ttl, retry, clock
+        self.lock = threading.Lock()
+        self.scan_lock = threading.Lock()
+        self.entries: dict[int, dict] = {}
+
+    def get(self, days: int) -> dict:
+        """Never blocks on a scan: ready (maybe refreshing), computing, or error."""
+        now = self.clock()
+        with self.lock:
+            e = self.entries.setdefault(days, {"data": None, "at": 0.0, "error": None,
+                                               "error_at": 0.0, "running": False})
+            fresh = e["data"] is not None and now - e["at"] < self.ttl
+            waiting = e["error"] is not None and now - e["error_at"] < self.retry
+            if not e["running"] and not fresh and not waiting:
+                e["running"] = True
+                threading.Thread(target=self._run, args=(days,), daemon=True).start()
+            if e["data"] is not None:
+                out = {"status": "ready", "days": days, "computed_at": e["at"],
+                       "age_s": max(0.0, now - e["at"]), "refreshing": e["running"],
+                       "usage": e["data"]}
+                if e["error"]:
+                    out["last_error"] = e["error"]
+                return out
+            if e["error"] is not None and not e["running"]:
+                return {"status": "error", "days": days, "error": e["error"]}
+            return {"status": "computing", "days": days}
+
+    def _run(self, days: int) -> None:
+        data, err = None, None
+        with self.scan_lock:
+            try:
+                data = self.builder(days)
+            except Exception as ex:  # noqa: BLE001 — a failed scan becomes an error state, never a hang
+                err = type(ex).__name__
+                print(f"dashboard: usage scan failed ({err})", file=sys.stderr)
+        with self.lock:
+            e = self.entries[days]
+            e["running"] = False
+            if err:
+                e["error"], e["error_at"] = err, self.clock()
+            else:
+                e["data"], e["at"], e["error"] = data, self.clock(), None
+
+
+def _usage_builder(paths: Paths) -> Any:
+    def build(days: int) -> dict:
+        import usage_meter
+        return usage_meter.build(days=days, projects=paths.projects,
+                                 router_log=paths.router_log, jev_log=paths.jev_log)
+    return build
+
+
 # ---- page ----------------------------------------------------------------------
 
 def _safe_json(obj: Any) -> str:
@@ -659,8 +768,9 @@ def page(state: dict) -> str:
 # ---- server --------------------------------------------------------------------
 
 class _State:
-    def __init__(self, paths: Paths, days: int, audit: bool) -> None:
+    def __init__(self, paths: Paths, days: int, audit: bool, usage_builder: Any = None) -> None:
         self.paths, self.days = paths, days
+        self.usage = UsageCache(usage_builder or _usage_builder(paths))
         self.lock = threading.Lock()
         self.cached: Optional[dict] = None
         self.cached_at = 0.0
@@ -716,10 +826,21 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(200, json.dumps(st.get()).encode(), "application/json")
         elif path == "/api/stream":
             self._stream(st.stream)
+        elif path == "/api/usage":
+            self._usage(st)
         elif path in ("/", "/index.html"):
             self._send(200, page(st.get()).encode(), "text/html; charset=utf-8")
         else:
             self._send(404, b"not found", "text/plain")
+
+    def _usage(self, st: "_State") -> None:
+        days = parse_usage_days(self.path.split("?", 1)[1] if "?" in self.path else "")
+        if days is None:
+            body = {"status": "error", "error": "days must be one of " + ", ".join(map(str, USAGE_DAYS))}
+            self._send(400, json.dumps(body).encode(), "application/json")
+            return
+        body = {**st.usage.get(days), "quota": read_quota(st.paths.quota, time.time())}
+        self._send(200, json.dumps(body).encode(), "application/json")
 
     def _stream(self, stream: Stream) -> None:
         q = stream.subscribe()
@@ -751,12 +872,13 @@ class _Handler(BaseHTTPRequestHandler):
 
 
 def make_server(port: int, days: int, host: str = "127.0.0.1",
-                paths: Optional[Paths] = None, audit: bool = True) -> ThreadingHTTPServer:
+                paths: Optional[Paths] = None, audit: bool = True,
+                usage_builder: Any = None) -> ThreadingHTTPServer:
     if host != "127.0.0.1":
         raise ValueError("the dashboard binds 127.0.0.1 only")
     srv = ThreadingHTTPServer((host, port), _Handler)
     srv.daemon_threads = True
-    srv.state = _State(paths or Paths(), max(1, days), audit)  # type: ignore[attr-defined]
+    srv.state = _State(paths or Paths(), max(1, days), audit, usage_builder)  # type: ignore[attr-defined]
     return srv
 
 

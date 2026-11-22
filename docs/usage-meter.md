@@ -30,6 +30,27 @@ kind of task cost, per model**, and **which model has been enough for it**.
 `~/.claude/skill_router_learned.json` at every session start.
 `SKILL_ROUTER_NO_METER=1` turns that off.
 
+## On the live dashboard
+
+`python3 scripts/cli.py dashboard` has a **usage · models** view (header switch, or open
+`http://127.0.0.1:8790/#usage`). It reads `GET /api/usage?days=1|7|30`, which runs `build()`
+in a background thread, caches each window for 10 minutes, serves the previous result while
+refreshing, and answers `{"status": "computing"}` until the first result exists. It never
+holds up `/api/state` or the live stream. The response also carries `quota`: the status
+line's last plan-limit snapshot (`five_hour`, `seven_day` percent used, `model`, `age_s`,
+`stale` after 15 minutes; no session id).
+
+`build()` fields used by the view, beyond the ones above:
+
+| Field | Meaning |
+|---|---|
+| `cost.total` | main + sub-agents |
+| `cost.by_model_all` | main executor cost plus sub-agent cost, by model family; main-session advisor cost stays in `cost.advisor`, so `sum(by_model_all) + advisor = total` |
+| `daily` | one row per UTC day of the window: `day`, `total`, `advisor`, `by_model` |
+| `top_sessions` | the 10 costliest sessions: `session_id`, `project` (transcript folder with the home prefix removed), `turns`, `cost`, `main_cost`, `subagent_cost`, `advisor_cost`, `model` (family with the most executor cost) |
+| `advisor_calls` | advisor calls in main sessions |
+| `min_n` | turns each model needs before a class gets advice (the progress bars) |
+
 ## What it does not do (yet)
 
 - **It does not change any model.** The advice is a reading. Sub-agent dispatch

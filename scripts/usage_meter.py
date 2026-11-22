@@ -254,10 +254,12 @@ def scan(projects: Path = PROJECTS, days: int = 7, now: Optional[str] = None) ->
         for t in parse_session(path).values():
             w = _when(t["ts"])
             if w and start <= w <= end and t["messages"]:
+                t["project"] = path.parent.name
                 turns.append(t)
         for a in parse_subagents(path.with_suffix("")):
             w = _when(a["ts"])
             if w and start <= w <= end:
+                a["project"] = path.parent.name
                 agents.append(a)
     turns.sort(key=lambda t: (t["session_id"], t["ts"]))
     return {"window_days": days, "turns": turns, "agents": agents}
@@ -352,11 +354,91 @@ def advise(rows: list[dict], min_n: int = 30, margin: float = 0.05) -> dict[str,
     return out
 
 
+def project_label(folder: str, home: Path = HOME) -> str:
+    """Transcript folder name without the encoded home prefix: ``-Users-me-a-b`` -> ``a-b``."""
+    enc = str(home).replace("/", "-")
+    if folder == enc:
+        return "~"
+    if folder.startswith(enc + "-"):
+        return folder[len(enc) + 1:]
+    return folder
+
+
+def daily(turns: list[dict], agents: list[dict], start: _dt.datetime,
+          end: _dt.datetime) -> list[dict]:
+    """Cost per UTC day, every day of the window, by model family.
+
+    Main turns count their executor cost under the turn's model family and their
+    advisor cost under ``advisor``; a sub-agent run counts under its own family.
+    ``total`` = sum(by_model) + advisor.
+    """
+    out: dict[str, dict] = {}
+    day = start.astimezone(_dt.timezone.utc).date()
+    last = end.astimezone(_dt.timezone.utc).date()
+    while day <= last:
+        out[day.isoformat()] = {"day": day.isoformat(), "total": 0.0, "advisor": 0.0, "by_model": {}}
+        day += _dt.timedelta(days=1)
+
+    def add(ts: str, fam: str, cost: float, adv: float = 0.0) -> None:
+        w = _when(ts)
+        e = out.get(w.astimezone(_dt.timezone.utc).date().isoformat()) if w else None
+        if e is None:
+            return
+        if cost:
+            e["by_model"][fam] = e["by_model"].get(fam, 0.0) + cost
+        e["advisor"] += adv
+        e["total"] += cost + adv
+
+    for t in turns:
+        add(t["ts"], family(t["model"]) or "other", t["cost"] - t["advisor_cost"], t["advisor_cost"])
+    for a in agents:
+        add(a["ts"], family(a["model"]) or "other", a["cost"])
+    return [{"day": e["day"], "total": round(e["total"], 2), "advisor": round(e["advisor"], 2),
+             "by_model": {k: round(v, 2) for k, v in sorted(e["by_model"].items())}}
+            for e in out.values()]
+
+
+def top_sessions(turns: list[dict], agents: list[dict], limit: int = 10,
+                 home: Path = HOME) -> list[dict]:
+    """The costliest sessions: ids, project folder, turns, cost split, main model family."""
+    by: dict[str, dict] = {}
+    for t in turns:
+        s = by.setdefault(t["session_id"], {"session_id": t["session_id"],
+                                            "project": project_label(t.get("project") or "", home),
+                                            "turns": 0, "main_cost": 0.0, "subagent_cost": 0.0,
+                                            "advisor_cost": 0.0, "_fam": {}})
+        s["turns"] += 1
+        s["main_cost"] += t["cost"]
+        s["advisor_cost"] += t.get("advisor_cost", 0.0)
+        fam = family(t.get("model")) or "other"
+        s["_fam"][fam] = s["_fam"].get(fam, 0.0) + t["cost"] - t.get("advisor_cost", 0.0)
+    for a in agents:
+        if a["session_id"] in by:
+            by[a["session_id"]]["subagent_cost"] += a["cost"]
+    rows = []
+    for s in by.values():
+        fams = s.pop("_fam")
+        s["model"] = max(fams, key=fams.get) if fams else None
+        s["cost"] = round(s["main_cost"] + s["subagent_cost"], 2)
+        for k in ("main_cost", "subagent_cost", "advisor_cost"):
+            s[k] = round(s[k], 2)
+        rows.append(s)
+    rows.sort(key=lambda s: (-s["cost"], s["session_id"]))
+    return rows[:limit]
+
+
 def build(days: int = 7, projects: Path = PROJECTS, router_log: Path = ROUTER_LOG,
           jev_log: Path = JEV_LOG, now: Optional[str] = None,
-          min_n: int = 30, margin: float = 0.05) -> dict:
-    """Scan, classify, mark quality and advise: the meter's full result."""
+          min_n: int = 30, margin: float = 0.05, home: Path = HOME) -> dict:
+    """Scan, classify, mark quality and advise: the meter's full result.
+
+    Dashboard fields (additive): ``cost.total``, ``cost.by_model_all`` (main executor
+    plus sub-agent cost by family; main advisor cost stays in ``cost.advisor``),
+    ``daily``, ``top_sessions``, ``advisor_calls`` and ``min_n``.
+    """
     res = scan(projects, days, now)
+    win_end = _when(now) if now else _dt.datetime.now(_dt.timezone.utc)
+    win_start = win_end - _dt.timedelta(days=days)
     router, jev = load_router(router_log), load_jev(jev_log)
     turns = mark_quality(res["turns"], router)
     for t in turns:
@@ -381,13 +463,23 @@ def build(days: int = 7, projects: Path = PROJECTS, router_log: Path = ROUTER_LO
         c["ok"] += int(t["ok"])
     main_cost = sum(t["cost"] for t in turns)
     sub_cost = sum(a["cost"] for a in res["agents"])
+    by_model_all = dict(by_model)
+    for a in res["agents"]:
+        fam = family(a["model"]) or "other"
+        by_model_all[fam] = by_model_all.get(fam, 0.0) + a["cost"]
     return {
         "window_days": days,
         "turns": len(turns),
         "sessions": len({t["session_id"] for t in turns}),
         "cost": {"main": round(main_cost, 2), "subagents": round(sub_cost, 2),
                  "advisor": round(advisor, 2),
-                 "by_model": {k: round(v, 2) for k, v in sorted(by_model.items())}},
+                 "by_model": {k: round(v, 2) for k, v in sorted(by_model.items())},
+                 "total": round(main_cost + sub_cost, 2),
+                 "by_model_all": {k: round(v, 2) for k, v in sorted(by_model_all.items())}},
+        "daily": daily(turns, res["agents"], win_start, win_end),
+        "top_sessions": top_sessions(turns, res["agents"], home=home),
+        "advisor_calls": sum(t["advisor_calls"] for t in turns),
+        "min_n": min_n,
         "classes": {k: {"turns": v["turns"], "cost": round(v["cost"], 2),
                         "ok_rate": round(v["ok"] / v["turns"], 3)}
                     for k, v in sorted(classes.items(), key=lambda kv: -kv[1]["cost"])},

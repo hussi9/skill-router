@@ -126,6 +126,91 @@ footer{display:flex;justify-content:space-between;color:var(--dim);font-size:10.
   #sphere{flex:none;height:420px}
   .row3{grid-column:auto;grid-template-columns:1fr}
 }
+/* ---------- usage · models view (additive: every rule below is scoped to us-* or the view) ---------- */
+main[hidden]{display:none}
+.us-views{display:flex;align-self:center;gap:0;border:1px solid var(--line);background:var(--panel)}
+.us-vbtn,.us-btn{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8FA0B6;background:transparent;border:0;min-height:44px;min-width:44px;padding:0 14px;cursor:pointer;white-space:nowrap;transition:color .15s,background .15s}
+.us-vbtn+.us-vbtn{border-left:1px solid var(--line)}
+.us-vbtn:hover,.us-btn:hover{color:var(--text);background:#0C111A}
+.us-vbtn[aria-pressed="true"]{color:var(--hi);box-shadow:inset 0 -2px 0 var(--cyan)}
+.us-vbtn .us-sum{color:var(--amber);letter-spacing:.06em;margin-left:6px}
+.us-vbtn:focus-visible,.us-btn:focus-visible,.us-view summary:focus-visible,.us-chart:focus-visible{outline:1px solid var(--cyan);outline-offset:2px}
+.us-view{flex:1;min-height:0;overflow:auto;display:grid;gap:8px;grid-template-columns:repeat(12,minmax(0,1fr));align-content:start;scrollbar-color:var(--line) transparent}
+.us-view[hidden]{display:none}
+.us-view .panel{overflow:visible;min-width:0}
+#us-overview{grid-column:1/-1}
+#us-classes{grid-column:1/8} #us-advice{grid-column:8/-1}
+#us-daily{grid-column:1/5} #us-sessions{grid-column:5/9} #us-agents{grid-column:9/-1}
+.us-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.us-seg{display:flex;border:1px solid var(--line);padding:2px;gap:2px}
+.us-seg .us-btn{min-height:42px}
+.us-seg .us-btn[aria-pressed="true"]{color:var(--hi);background:#0C1520;box-shadow:inset 0 -2px 0 var(--amber)}
+.us-chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.us-chip{border:1px solid var(--line);padding:4px 8px;line-height:1.3;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.us-chip b{color:var(--hi);font-weight:500}
+.us-chip.stale{opacity:.6}
+#us-ov-body{display:flex;flex-direction:column;gap:10px;padding-top:4px}
+.us-stats{display:flex;gap:10px 26px;flex-wrap:wrap;align-items:flex-end}
+.us-stats .stat .n{font-variant-numeric:tabular-nums}
+.us-stats .stat.lead .n{font-size:28px;color:var(--amber)}
+.us-stats .stat .x{font-size:10.5px;color:#8FA0B6}
+.us-bar{display:flex;height:14px;background:#101822;gap:1px}
+.us-bar i{display:block;height:100%;min-width:2px}
+.us-legend{display:flex;gap:6px 16px;flex-wrap:wrap}
+.us-legend span{white-space:nowrap;font-variant-numeric:tabular-nums}
+.us-note{color:#8FA0B6;font-size:11px;line-height:1.45}
+.us-thead,.us-view summary{display:grid;gap:8px;align-items:center}
+.us-thead{padding:0 0 4px 22px;border-bottom:1px solid var(--line)}
+.us-view details{border-bottom:1px dashed rgba(28,37,51,.8)}
+.us-view summary{list-style:none;cursor:pointer;min-height:44px;padding:4px 0 4px 22px;position:relative;font-variant-numeric:tabular-nums}
+.us-view summary::-webkit-details-marker{display:none}
+.us-view summary:before{content:"";position:absolute;left:6px;top:50%;width:5px;height:5px;border:solid var(--dim);border-width:0 1px 1px 0;transform:translateY(-70%) rotate(-45deg);transition:transform .15s}
+.us-view details[open]>summary:before{transform:translateY(-50%) rotate(45deg);border-color:var(--cyan)}
+.us-view summary:hover{background:#0B1018}
+.us-view summary>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.us-r{text-align:right}
+.us-detail{padding:4px 0 10px 22px;display:flex;flex-direction:column;gap:6px;color:#8FA0B6;font-size:11px;line-height:1.45}
+.us-detail table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.us-detail th{font-weight:400;text-align:left;color:#8FA0B6;font-size:10px;letter-spacing:.1em;text-transform:uppercase;padding:0 8px 2px 0}
+.us-detail td{padding:2px 8px 2px 0;color:var(--text)}
+.us-detail code{font-family:var(--mono);color:var(--cyan);font-size:11px;word-break:break-all;user-select:all}
+.us-cls .us-thead,.us-cls summary{grid-template-columns:minmax(0,1.6fr) 60px 84px 72px 52px}
+.us-ses .us-thead,.us-ses summary{grid-template-columns:minmax(0,1fr) 46px 72px 70px}
+.us-ag .us-thead,.us-ag summary{grid-template-columns:minmax(0,1fr) 40px 70px}
+.us-adv summary{grid-template-columns:minmax(0,1fr) auto}
+.us-tag{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:#7C8DA3;margin-left:6px}
+.us-meters{display:flex;flex-direction:column;gap:3px;padding:0 0 8px 22px}
+.us-meter{display:grid;grid-template-columns:56px minmax(0,1fr) 52px;gap:8px;align-items:center;font-size:10.5px;font-variant-numeric:tabular-nums}
+.us-track{height:5px;background:#101822;position:relative}
+.us-track i{position:absolute;left:0;top:0;bottom:0}
+.us-chart{height:150px;flex:none;cursor:pointer}
+.us-chart .col{cursor:pointer}
+.us-chart .col.sel{outline:1px solid var(--hi);outline-offset:1px}
+.us-chart .col:hover i{filter:brightness(1.25)}
+.us-daynav{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.us-daynav .us-btn{border:1px solid var(--line);padding:0 12px}
+.us-dayline{flex:1;min-width:0;text-align:center;font-variant-numeric:tabular-nums}
+.us-skel{display:flex;flex-direction:column;gap:8px;padding:4px 0}
+.us-skel i{display:block;height:10px;background:#0E1520;animation:us-pulse 1.4s ease-in-out infinite}
+.us-skel i:nth-child(2){width:82%}.us-skel i:nth-child(3){width:64%}.us-skel i:nth-child(4){width:73%}
+@keyframes us-pulse{50%{background:#152030}}
+.us-err{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.us-err .us-btn{border:1px solid var(--line);color:var(--text)}
+@media (prefers-reduced-motion:reduce){.us-skel i{animation:none}.us-view summary:before{transition:none}}
+@media (max-width:1100px){
+  .us-view{grid-template-columns:minmax(0,1fr);overflow:visible}
+  .us-view>.panel{grid-column:1/-1!important}
+}
+.us-pad{display:none}
+@media (max-width:900px){   /* the header keeps its own layout: the switch becomes a bottom tab bar */
+  .us-views{position:fixed;left:0;right:0;bottom:0;z-index:5;border-width:1px 0 0;box-shadow:0 -6px 18px rgba(0,0,0,.5)}
+  .us-vbtn{flex:1}
+  .us-pad{display:block;height:54px}
+}
+@media (max-width:760px){
+  .us-cls .us-thead,.us-cls summary{grid-template-columns:minmax(0,1fr) 44px 70px 48px}
+  .us-cls .us-hide{display:none}
+}
 </style>
 </head>
 <body>
@@ -134,13 +219,17 @@ footer{display:flex;justify-content:space-between;color:var(--dim);font-size:10.
     <div class="crumb">skill-router / live mission control</div>
     <div class="title"><span class="a">SKILL-ROUTER <span id="ver"></span></span><span class="x">✦</span><span class="v">JEV</span></div>
   </div>
+  <nav class="us-views" aria-label="Dashboard view">
+    <button type="button" class="us-vbtn" id="us-v-live" aria-pressed="true" aria-controls="live-view">live</button>
+    <button type="button" class="us-vbtn" id="us-v-usage" aria-pressed="false" aria-controls="usage-view">usage · models<span class="us-sum" id="us-v-sum"></span></button>
+  </nav>
   <div class="meta">
     <div class="lbl">nodes <b id="h-nodes">–</b> · gate <b>0.80</b> · window <b id="h-days">–</b></div>
     <div class="lbl"><span class="dot idle" id="live"></span><span id="h-live">connecting</span> · last activity <b id="h-last">–</b></div>
   </div>
 </header>
 
-<main>
+<main id="live-view">
   <div class="colL">
   <section class="panel" id="todo">
     <div class="ph"><span class="lbl">do this next</span><span class="lbl" id="td-tag"></span></div>
@@ -218,7 +307,44 @@ footer{display:flex;justify-content:space-between;color:var(--dim);font-size:10.
     </section>
   </div>
 </main>
+
+<section class="us-view" id="usage-view" aria-label="Usage and models" hidden>
+  <section class="panel" id="us-overview">
+    <div class="ph"><span class="lbl">usage · cost by model</span><span class="lbl" id="us-ov-tag"></span></div>
+    <div class="us-top">
+      <div class="us-seg" role="group" aria-label="Window">
+        <button type="button" class="us-btn" data-us-days="1" aria-pressed="false">1 day</button>
+        <button type="button" class="us-btn" data-us-days="7" aria-pressed="true">7 days</button>
+        <button type="button" class="us-btn" data-us-days="30" aria-pressed="false">30 days</button>
+      </div>
+      <div class="us-chips" id="us-quota" aria-label="Plan limits"></div>
+    </div>
+    <div id="us-ov-body" aria-live="polite"></div>
+    <div class="us-note">Dollars are API-equivalent: what these tokens would cost at published API rates. On a subscription it is a weight, not a bill: use it to compare models and task kinds.</div>
+  </section>
+  <section class="panel us-cls" id="us-classes">
+    <div class="ph"><span class="lbl">cost by task class</span><span class="lbl" id="us-cl-tag"></span></div>
+    <div id="us-cl-body"></div>
+  </section>
+  <section class="panel us-adv" id="us-advice">
+    <div class="ph"><span class="lbl">model advice · cheapest model that is enough</span><span class="lbl" id="us-ad-tag"></span></div>
+    <div id="us-ad-body"></div>
+  </section>
+  <section class="panel" id="us-daily">
+    <div class="ph"><span class="lbl">daily trend · by model (utc)</span><span class="lbl" id="us-dy-tag"></span></div>
+    <div id="us-dy-body"></div>
+  </section>
+  <section class="panel us-ses" id="us-sessions">
+    <div class="ph"><span class="lbl">costliest sessions</span><span class="lbl" id="us-se-tag"></span></div>
+    <div id="us-se-body"></div>
+  </section>
+  <section class="panel us-ag" id="us-agents">
+    <div class="ph"><span class="lbl">sub-agents by cost</span><span class="lbl" id="us-ag-tag"></span></div>
+    <div id="us-ag-body"></div>
+  </section>
+</section>
 <footer><span>source: local logs · read-only · 127.0.0.1 · engine: /api/stream</span><span id="foot">poll 3 s</span></footer>
+<div class="us-pad" aria-hidden="true"></div>
 
 <script id="boot" type="application/json">/*__STATE__*/null</script>
 <script>
@@ -692,6 +818,261 @@ render(JSON.parse($("boot").textContent));
 requestAnimationFrame(draw);
 setTimeout(poll, 3000);
 connect();
+</script>
+<script>
+/* ---------- usage · models view: its own scope, so nothing here can break the live panels ---------- */
+(function(){
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const DAYS = [1, 7, 30];
+const FAM = {opus: "var(--amber)", sonnet: "var(--cyan)", haiku: "var(--green)", fable: "var(--violet)", other: "var(--dim)", advisor: "#8FA0B6"};
+const FAM_ORDER = ["fable", "opus", "sonnet", "haiku", "other"];
+const SCAN_HINT = {1: "about 5 s", 7: "about 11 s", 30: "about 30 s"};
+const store = {get(k){ try { return localStorage.getItem(k); } catch (e) { return null; } },
+               set(k, v){ try { localStorage.setItem(k, v); } catch (e) {} }};
+let days = DAYS.includes(+store.get("sr-usage-days")) ? +store.get("sr-usage-days") : 7;
+let view = location.hash === "#usage" ? "usage" : "live";
+let timer = null, last = null, shownKey = "", selDay = null, inflight = 0;
+const open = new Set();   /* which rows are expanded, kept across refreshes */
+
+function usd(v){
+  if (v == null || isNaN(v)) return "–";
+  const a = Math.abs(v);
+  if (a >= 100) return "$" + Math.round(v).toLocaleString();
+  return "$" + v.toFixed(a >= 10 ? 1 : 2);
+}
+function share(v, total){ return total > 0 ? Math.round(v / total * 100) + "%" : "–"; }
+function ago(s){ if (s == null) return "–"; s = Math.max(0, s); if (s < 90) return Math.round(s) + "s"; if (s < 5400) return Math.round(s/60) + "m"; if (s < 172800) return Math.round(s/3600) + "h"; return Math.round(s/86400) + "d"; }
+function famDot(f){ return `<i class="sq" style="background:${FAM[f] || FAM.other}"></i>`; }
+function clsName(c){
+  if (c === "unknown") return ["unclassified", "no tier or path"];
+  if (c.startsWith("path:")) return [c.slice(5).toLowerCase(), "router path"];
+  return [c, "jev tier"];
+}
+function money(key, v, cls){ return typeof num === "function" ? num("us-" + key, v || 0, usd, cls) : `<span class="${cls || ""}">${esc(usd(v))}</span>`; }
+const skel = '<div class="us-skel" aria-hidden="true"><i></i><i></i><i></i><i></i></div>';
+
+/* ----- view switch ----- */
+function setView(v, focus){
+  view = v;
+  const usage = v === "usage";
+  $("live-view").hidden = usage;
+  $("usage-view").hidden = !usage;
+  $("us-v-live").setAttribute("aria-pressed", String(!usage));
+  $("us-v-usage").setAttribute("aria-pressed", String(usage));
+  try { history.replaceState(null, "", usage ? "#usage" : location.pathname + location.search); } catch (e) {}
+  if (!usage){ try { fitTodo(); fitEvents(); } catch (e) {} }   /* row heights are real again */
+  if (usage) fetchUsage(); else schedule();
+  if (focus) (usage ? $("us-v-usage") : $("us-v-live")).focus();
+}
+$("us-v-live").addEventListener("click", () => setView("live"));
+$("us-v-usage").addEventListener("click", () => setView("usage"));
+
+/* ----- window toggle ----- */
+for (const b of document.querySelectorAll("[data-us-days]")){
+  b.addEventListener("click", () => {
+    const d = +b.dataset.usDays;
+    if (d === days) return;
+    days = d; store.set("sr-usage-days", String(d)); selDay = null; shownKey = "";
+    paintSeg(); fetchUsage();
+  });
+}
+function paintSeg(){
+  for (const b of document.querySelectorAll("[data-us-days]")) b.setAttribute("aria-pressed", String(+b.dataset.usDays === days));
+}
+
+/* ----- fetching: the server computes in the background; we poll quickly only while it does ----- */
+function schedule(ms){
+  clearTimeout(timer);
+  const computing = last && (last.status === "computing" || last.refreshing);
+  if (view !== "usage" && !computing) return;
+  timer = setTimeout(fetchUsage, ms || (computing ? 2000 : 60000));
+}
+async function fetchUsage(){
+  clearTimeout(timer);
+  const want = days, my = ++inflight;
+  let res;
+  try {
+    const r = await fetch("/api/usage?days=" + want, {cache: "no-store"});
+    res = await r.json();
+    if (!r.ok && res.status !== "error") res = {status: "error", error: "HTTP " + r.status};
+  } catch (e) { res = {status: "offline"}; }
+  if (my !== inflight || want !== days) return;   /* a newer request or window won */
+  last = res;
+  paint(res);
+  schedule(res.status === "offline" ? 10000 : res.status === "error" ? 30000 : 0);
+}
+
+/* ----- painting ----- */
+function paint(r){
+  paintSeg();
+  paintQuota(r.quota);
+  const u = r.usage;
+  $("us-v-sum").textContent = u ? usd(u.cost.total) + " · " + u.window_days + "d" : "";
+  const tag = $("us-ov-tag");
+  if (r.status === "ready"){
+    tag.innerHTML = `computed ${esc(ago(r.age_s))} ago` + (r.refreshing ? ' · <span class="am">refreshing</span>' : "") +
+      (r.last_error ? ` · <span class="rd">last refresh failed (${esc(r.last_error)})</span>` : "");
+  }
+  const key = r.status + "|" + r.days + "|" + (r.computed_at || "") + "|" + (r.error || "");
+  if (key === shownKey) return;   /* same result: leave focus and open rows alone */
+  shownKey = key;
+  if (r.status === "computing"){
+    tag.innerHTML = `<span class="am">scanning transcripts · ${esc(SCAN_HINT[r.days] || "")}</span>`;
+    $("us-ov-body").innerHTML = skel + `<div class="us-note">Computing ${esc(r.days)}-day usage in the background. The live view keeps running meanwhile.</div>`;
+    for (const id of ["us-cl-body", "us-ad-body", "us-dy-body", "us-se-body", "us-ag-body"]) $(id).innerHTML = skel;
+    for (const id of ["us-cl-tag", "us-ad-tag", "us-dy-tag", "us-se-tag", "us-ag-tag"]) $(id).textContent = "";
+    return;
+  }
+  if (r.status === "error" || r.status === "offline"){
+    const msg = r.status === "offline" ? "server offline · is the dashboard still running?" : `usage scan failed (${esc(r.error)}) · it retries by itself after 30 s`;
+    tag.innerHTML = '<span class="rd">no data</span>';
+    $("us-ov-body").innerHTML = `<div class="us-err"><span class="rd">${msg}</span><button type="button" class="us-btn" id="us-retry">retry now</button></div>`;
+    $("us-retry").addEventListener("click", () => { shownKey = ""; fetchUsage(); });
+    for (const id of ["us-cl-body", "us-ad-body", "us-dy-body", "us-se-body", "us-ag-body"]) $(id).innerHTML = '<div class="nodata">no data</div>';
+    for (const id of ["us-cl-tag", "us-ad-tag", "us-dy-tag", "us-se-tag", "us-ag-tag"]) $(id).textContent = "";
+    return;
+  }
+  for (const f of [overview, classes, advice, daily, sessions, agents]){
+    try { f(u); } catch (e) { console.error("usage " + f.name, e); }
+  }
+}
+function paintQuota(q){
+  const el = $("us-quota");
+  if (!q){ el.innerHTML = '<span class="us-chip dm">plan limits · not reported</span>'; return; }
+  const p = (lbl, v) => `<span class="us-chip${q.stale ? " stale" : ""}">${lbl} <b class="${v >= 95 ? "rd" : v >= 80 ? "am" : ""}">${v == null ? "–" : Math.round(v) + "%"}</b> used</span>`;
+  const none = q.five_hour == null && q.seven_day == null;
+  el.innerHTML = (none ? '<span class="us-chip dm">plan limits · not in the latest snapshot</span>' : p("5-hour", q.five_hour) + p("7-day", q.seven_day)) +
+    (q.model ? `<span class="us-chip">session model <b>${esc(q.model)}</b></span>` : "") +
+    (q.stale ? `<span class="us-chip dm" title="the status line writes this snapshot on every redraw">snapshot ${esc(ago(q.age_s))} old</span>` : "");
+}
+function overview(u){
+  const c = u.cost, t = c.total || 0;
+  if (!u.turns){
+    $("us-ov-body").innerHTML = `<div class="nodata">no turns in the last ${esc(u.window_days)} day${u.window_days > 1 ? "s" : ""} · try a longer window</div>`;
+    return;
+  }
+  const bm = c.by_model_all || c.by_model || {};
+  const fams = FAM_ORDER.filter(f => bm[f] > 0).concat(Object.keys(bm).filter(f => !FAM_ORDER.includes(f) && bm[f] > 0));
+  const top = fams.slice().sort((a, b) => bm[b] - bm[a])[0];
+  $("us-ov-body").innerHTML = `
+    <div class="us-stats">
+      <div class="stat lead"><div class="lbl">total · ${esc(u.window_days)}d</div><div class="n">${money("tot", t)}</div><div class="x">${esc(u.turns.toLocaleString())} turns · ${esc(u.sessions)} sessions</div></div>
+      <div class="stat"><div class="lbl">main sessions</div><div class="n">${money("main", c.main)}</div><div class="x">${share(c.main, t)} of total</div></div>
+      <div class="stat"><div class="lbl">sub-agents</div><div class="n c">${money("sub", c.subagents)}</div><div class="x">${share(c.subagents, t)} of total</div></div>
+      <div class="stat"><div class="lbl">automated runs</div><div class="n">${money("auto", u.automated_cost)}</div><div class="x">inside main · sdk / claude -p</div></div>
+      <div class="stat"><div class="lbl">advisor</div><div class="n">${money("adv", c.advisor)}</div><div class="x">inside main · ${esc(u.advisor_calls == null ? "–" : u.advisor_calls)} calls</div></div>
+    </div>
+    <div class="us-bar" role="img" aria-label="${esc("cost by model: " + fams.map(f => f + " " + usd(bm[f])).join(", "))}">${fams.map(f => `<i style="width:${bm[f] / Math.max(t, 1e-9) * 100}%;background:${FAM[f] || FAM.other}" title="${esc(f + " " + usd(bm[f]) + " · " + share(bm[f], t))}"></i>`).join("")}${c.advisor > 0 ? `<i style="width:${c.advisor / t * 100}%;background:${FAM.advisor}" title="${esc("advisor " + usd(c.advisor))}"></i>` : ""}</div>
+    <div class="us-legend">${fams.map(f => `<span class="lbl">${famDot(f)}${esc(f)} <b>${esc(usd(bm[f]))}</b> ${share(bm[f], t)}</span>`).join("")}${c.advisor > 0 ? `<span class="lbl">${famDot("advisor")}advisor <b>${esc(usd(c.advisor))}</b></span>` : ""}</div>
+    <div class="ins">${esc(top)} carries ${share(bm[top], t)} of the cost; sub-agents ${share(c.subagents, t)}. Main sessions and sub-agents add up to the total; automated runs and advisor calls are already inside main.</div>`;
+}
+function classes(u){
+  const rows = Object.entries(u.classes || {});
+  $("us-cl-tag").textContent = rows.length ? rows.length + " classes · click a row" : "";
+  if (!rows.length){ $("us-cl-body").innerHTML = '<div class="nodata">no task classes in this window</div>'; return; }
+  const adv = u.advice || {};
+  $("us-cl-body").innerHTML = `<div class="us-thead lbl"><span>class</span><span class="us-r us-hide">turns</span><span class="us-r">cost</span><span class="us-r">$/turn</span><span class="us-r">ok</span></div>` +
+    rows.map(([k, v]) => {
+      const [name, kind] = clsName(k), a = adv[k], key = "cls:" + k;
+      const models = a ? Object.entries(a.models).sort((x, y) => y[1].n - x[1].n) : [];
+      const detail = a ? `<table><thead><tr><th>model</th><th>turns</th><th>ok rate</th><th>$/turn</th></tr></thead><tbody>${models.map(([f, m]) =>
+          `<tr><td>${famDot(f)}${esc(f)}${a.advice === f ? ' <span class="gr">← advised</span>' : ""}</td><td>${esc(m.n)}</td><td>${esc(Math.round(m.ok_rate * 100))}%</td><td>${esc(usd(m.cost_per_turn))}</td></tr>`).join("")}</tbody></table>
+          <div>${a.advice ? `<span class="gr">advice: ${esc(a.advice)}</span> · ` : ""}${esc(a.reason)}</div>` :
+          '<div>only automated or system turns in this class, so no per-model comparison (advice uses your own prompts only)</div>';
+      return `<details data-us-key="${esc(key)}"${open.has(key) ? " open" : ""}><summary title="${esc(k)}"><span>${esc(name)}<span class="us-tag">${esc(kind)}</span></span><span class="us-r us-hide">${esc(v.turns.toLocaleString())}</span><span class="us-r am">${esc(usd(v.cost))}</span><span class="us-r">${esc(usd(v.turns ? v.cost / v.turns : 0))}</span><span class="us-r ${v.ok_rate >= .9 ? "gr" : v.ok_rate >= .8 ? "" : "rd"}">${esc(Math.round(v.ok_rate * 100))}%</span></summary><div class="us-detail">${detail}</div></details>`;
+    }).join("");
+}
+function advice(u){
+  const rows = Object.entries(u.advice || {}), need = u.min_n || 30;
+  const n = rows.filter(([, a]) => a.advice).length;
+  $("us-ad-tag").textContent = rows.length ? `${n} of ${rows.length} advised · bar ${need} turns per model` : "";
+  if (!rows.length){ $("us-ad-body").innerHTML = '<div class="nodata">no interactive turns to compare yet</div>'; return; }
+  const order = a => a.advice ? 0 : /insufficient/.test(a.reason) ? 1 : 2;
+  rows.sort((x, y) => order(x[1]) - order(y[1]) || x[0].localeCompare(y[0]));
+  $("us-ad-body").innerHTML = rows.map(([k, a]) => {
+    const [name, kind] = clsName(k), key = "adv:" + k;
+    const broad = /too broad/.test(a.reason), single = /only one model/.test(a.reason);
+    const verdict = a.advice ? `<span class="gr">use ${esc(a.advice)}</span>` : broad ? '<span class="dm">not compared · mixed tasks</span>' : single ? '<span class="dm">one model seen</span>' : '<span class="am">gathering evidence</span>';
+    const models = Object.entries(a.models).sort((x, y) => y[1].n - x[1].n);
+    const meters = broad ? "" : `<div class="us-meters">${models.map(([f, m]) => `<div class="us-meter" title="${esc(f + ": " + m.n + " of " + need + " turns needed")}"><span>${famDot(f)}${esc(f)}</span><span class="us-track"><i style="width:${Math.min(1, m.n / need) * 100}%;background:${m.n >= need ? "var(--green)" : FAM[f] || FAM.other}"></i></span><span class="us-r ${m.n >= need ? "gr" : ""}">${esc(Math.min(m.n, 9999))}/${esc(need)}</span></div>`).join("")}</div>`;
+    return `<details data-us-key="${esc(key)}"${open.has(key) ? " open" : ""}><summary><span>${esc(name)}<span class="us-tag">${esc(kind)}</span></span><span>${verdict}</span></summary>${meters}<div class="us-detail"><div>${esc(a.reason)}</div><table><thead><tr><th>model</th><th>ok rate</th><th>$/turn</th></tr></thead><tbody>${models.map(([f, m]) => `<tr><td>${famDot(f)}${esc(f)}</td><td>${esc(Math.round(m.ok_rate * 100))}%</td><td>${esc(usd(m.cost_per_turn))}</td></tr>`).join("")}</tbody></table><div>A reading, not a switch: nothing changes a model by itself. Hard work went to stronger models on purpose, so treat advice as a lead to test.</div></div></details>`;
+  }).join("");
+}
+function daily(u){
+  const d = u.daily || [];
+  if (!d.length || !d.some(x => x.total > 0)){ $("us-dy-body").innerHTML = '<div class="nodata">no cost in this window</div>'; $("us-dy-tag").textContent = ""; return; }
+  const mx = Math.max(1e-9, ...d.map(x => x.total));
+  const peak = d.reduce((a, b) => b.total > a.total ? b : a);
+  $("us-dy-tag").textContent = `peak ${peak.day.slice(5)} · ${usd(peak.total)}`;
+  if (selDay == null || selDay >= d.length) selDay = d.length - 1;
+  const every = d.length > 16 ? 5 : d.length > 8 ? 2 : 1;
+  $("us-dy-body").innerHTML = `<div class="chart us-chart" id="us-chart" tabindex="0" role="group" aria-label="Daily cost by model. Left and right arrow keys choose a day.">` +
+    d.map((x, i) => {
+      const segs = FAM_ORDER.filter(f => x.by_model[f]).map(f => [f, x.by_model[f]]).concat(Object.entries(x.by_model).filter(([f]) => !FAM_ORDER.includes(f)));
+      if (x.advisor) segs.push(["advisor", x.advisor]);
+      return `<div class="col stack${i === selDay ? " sel" : ""}" data-i="${i}" title="${esc(x.day + ": " + usd(x.total))}">` +
+        segs.map(([f, v]) => `<i style="height:${v / mx * 100}%;background:${FAM[f] || FAM.other}"></i>`).join("") +
+        `<b>${i % every === 0 || i === d.length - 1 ? esc(x.day.slice(5)) : ""}</b></div>`;
+    }).join("") + `</div>
+    <div class="us-daynav"><button type="button" class="us-btn" id="us-prev" aria-label="Previous day">‹ prev</button><span class="us-dayline lbl" id="us-dayline" aria-live="polite"></span><button type="button" class="us-btn" id="us-next" aria-label="Next day">next ›</button></div>`;
+  const pick = i => {
+    selDay = Math.max(0, Math.min(d.length - 1, i));
+    for (const c of $("us-chart").children) c.classList.toggle("sel", +c.dataset.i === selDay);
+    const x = d[selDay];
+    const parts = Object.entries(x.by_model).sort((a, b) => b[1] - a[1]).map(([f, v]) => `${famDot(f)}${esc(f)} ${esc(usd(v))}`);
+    if (x.advisor) parts.push(`${famDot("advisor")}advisor ${esc(usd(x.advisor))}`);
+    $("us-dayline").innerHTML = `<b>${esc(x.day)}</b> · ${esc(usd(x.total))}${parts.length ? " · " + parts.join(" · ") : " · nothing"}`;
+    $("us-prev").disabled = selDay === 0; $("us-next").disabled = selDay === d.length - 1;
+  };
+  $("us-chart").addEventListener("click", e => { const c = e.target.closest(".col"); if (c) pick(+c.dataset.i); });
+  $("us-chart").addEventListener("keydown", e => {
+    if (e.key === "ArrowLeft"){ pick(selDay - 1); e.preventDefault(); }
+    else if (e.key === "ArrowRight"){ pick(selDay + 1); e.preventDefault(); }
+    else if (e.key === "Home"){ pick(0); e.preventDefault(); }
+    else if (e.key === "End"){ pick(d.length - 1); e.preventDefault(); }
+  });
+  $("us-prev").addEventListener("click", () => pick(selDay - 1));
+  $("us-next").addEventListener("click", () => pick(selDay + 1));
+  pick(selDay);
+}
+function sessions(u){
+  const s = u.top_sessions || [];
+  $("us-se-tag").textContent = s.length ? `top ${s.length}` : "";
+  if (!s.length){ $("us-se-body").innerHTML = '<div class="nodata">no sessions in this window</div>'; return; }
+  const t = u.cost.total || 0;
+  $("us-se-body").innerHTML = `<div class="us-thead lbl"><span>project</span><span class="us-r">turns</span><span>model</span><span class="us-r">cost</span></div>` +
+    s.map(x => {
+      const key = "ses:" + x.session_id;
+      return `<details data-us-key="${esc(key)}"${open.has(key) ? " open" : ""}><summary title="${esc(x.project + " · " + x.session_id)}"><span>${esc(x.project || "–")}</span><span class="us-r">${esc(x.turns)}</span><span>${x.model ? famDot(x.model) + esc(x.model) : "–"}</span><span class="us-r am">${esc(usd(x.cost))}</span></summary>
+        <div class="us-detail"><table><tbody><tr><td>main</td><td>${esc(usd(x.main_cost))}</td><td>sub-agents</td><td>${esc(usd(x.subagent_cost))}</td></tr><tr><td>advisor</td><td>${esc(usd(x.advisor_cost))}</td><td>share</td><td>${share(x.cost, t)}</td></tr></tbody></table>
+        <div>session <code>${esc(x.session_id)}</code></div><div>reopen it from its project folder: <code>claude --resume ${esc(x.session_id)}</code></div></div></details>`;
+    }).join("");
+}
+function agents(u){
+  const a = Object.entries(u.agents || {});
+  $("us-ag-tag").textContent = a.length ? `${a.length} agent types · ${usd(u.cost.subagents)}` : "";
+  if (!a.length){ $("us-ag-body").innerHTML = '<div class="nodata">no sub-agent runs in this window</div>'; return; }
+  const sub = u.cost.subagents || 0, mx = Math.max(1e-9, ...a.map(([, v]) => v.cost));
+  $("us-ag-body").innerHTML = `<div class="us-thead lbl"><span>agent (model)</span><span class="us-r">runs</span><span class="us-r">cost</span></div>` +
+    a.slice(0, 12).map(([k, v]) => {
+      const key = "ag:" + k, m = /\((\w+)\)\s*$/.exec(k), fam = m ? m[1] : "other";
+      return `<details data-us-key="${esc(key)}"${open.has(key) ? " open" : ""}><summary title="${esc(k)}"><span>${famDot(fam)}${esc(k)}</span><span class="us-r">${esc(v.runs)}</span><span class="us-r am">${esc(usd(v.cost))}</span></summary>
+        <div class="us-detail"><div class="us-track" style="height:5px"><i style="width:${v.cost / mx * 100}%;background:${FAM[fam] || FAM.other}"></i></div>
+        <div>${esc(usd(v.runs ? v.cost / v.runs : 0))} per run · ${share(v.cost, sub)} of sub-agent cost</div></div></details>`;
+    }).join("") + (a.length > 12 ? `<div class="nodata">+ ${a.length - 12} smaller agent types</div>` : "");
+}
+/* expanded rows survive refreshes ("toggle" does not bubble, so listen in the capture phase) */
+$("usage-view").addEventListener("toggle", e => {
+  const k = e.target && e.target.dataset && e.target.dataset.usKey;
+  if (k) (e.target.open ? open.add(k) : open.delete(k));
+}, true);
+
+paintSeg();
+setView(view);
+if (view !== "usage") fetchUsage();   /* one background request so the header shows the total */
+})();
 </script>
 </body>
 </html>
