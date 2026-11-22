@@ -48,8 +48,9 @@ weekly limits).
 | Setup | Result |
 |---|---|
 | `opusplan[1m]` (Opus plans, Sonnet does) | Replaced 2026-11-21 |
-| Sonnet + Opus advisor | Blind replay of 6 past tasks, Haiku judge: Opus better 4, unsure 2, Sonnet better or tied 0. Sonnet cost about half ($2.56 vs $4.92). **The advisor fired 0 times in 12 runs**, so this setup is just plain Sonnet |
-| Opus 1M (current, 2026-11-22) | Owner chose quality over the about 2x saving |
+| Sonnet + Opus advisor, as shipped | Blind replay of 6 past tasks, Haiku judge: Opus better 4, unsure 2, Sonnet better or tied 0. Sonnet cost 52% ($2.56 vs $4.92). The advisor fired only on the 2 largest tasks (1 call each) |
+| Sonnet + Opus advisor, nudged to consult it | Same 6 tasks: Sonnet better 1, Opus better 2, unsure 3. Cost 76% ($3.45 vs $4.57). Advisor fired on the 3 larger tasks (5 calls); on big tasks the cost came close to Opus |
+| Opus 1M (current, 2026-11-22) | Owner chose Opus after the first run. The nudged run narrows the gap but n = 6 with a weak judge proves neither way |
 
 The advisor caveat: when the advisor does fire, it re-reads the whole transcript uncached
 at Opus input price. One test call was 92,426 input tokens for a one-line answer (U-1).
