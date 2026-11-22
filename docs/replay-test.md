@@ -99,25 +99,34 @@ advice cards show the replay counts and progress.
 
 ## Pilot, 2026-11-21
 
-6 tasks × 2 setups, judge Haiku 5.5 (a Fable judge was approved by the owner for the pilot,
-but auto mode refused the `claude -p --model fable` call twice; not retried). Models verified
-from the output on all 12 runs: A executor Sonnet 5.5, B executor Opus 5.5.
+6 tasks × 2 setups, judge Haiku 5.5. The owner approved a Fable judge for the pilot, but auto
+mode refused the `claude -p --model fable` call twice; it was not retried. Models were verified
+from the output on every run: A's executor was Sonnet 5.5 and B's was Opus 5.5.
+
+**First run (invalid, kept for the record):** every file edit by both setups was refused. The
+clones sat under `~/.claude`, which Claude Code protects, so all 12 diffs were empty. Fixed in
+67cb3c1: clones now go in the system temp folder, and a refused edit voids the pair.
+
+**Re-run (valid):**
 
 | Class | n | Verdict | A $ | B $ |
 |---|---|---|---|---|
-| light | 2 | B better 1, uncertain 1 | 0.04, 0.04 | 0.08, 0.19 |
-| standard | 1 | uncertain | 0.16 | 0.47 |
-| heavy | 1 | B better | 0.07 | 0.22 |
-| path:BUILD | 1 | B better | 0.46 | 1.41 |
-| path:OPERATE | 1 | uncertain | 0.27 | 0.95 |
-| **all** | **6** | **B better 3, uncertain 3, A better or tie 0** | **1.04** | **3.32** |
+| light | 2 | B better 2 | 0.01, 0.03 | 0.12, 0.18 |
+| standard | 1 | uncertain | 0.18 | 0.38 |
+| heavy | 1 | B better | 0.07 | 0.18 |
+| path:BUILD | 1 | B better | 1.37 | 2.05 |
+| path:OPERATE | 1 | uncertain | 0.90 | 2.01 |
+| **all** | **6** | **B better 4, uncertain 2, A better or tie 0** | **2.56** | **4.92** |
 
-- **A cost 31% of B** for the same tasks, and finished in about half the time.
-- **A never called its advisor** (0 calls in 6 runs, unprompted), so the pilot compares
-  Sonnet alone with Opus. Whether `-p` mode prompts the advisor like an interactive session
-  is not yet known; interactive Sonnet data is still too thin (3 turns since the switch).
-- **The Haiku judge disagreed with itself** across label orders on half the pairs, and the
-  same light pair was judged "B, 0.7" on a probe run and "uncertain" in the pilot.
-- Plan usage: weekly all-models 5% before and 5% after (the meter reads whole percents);
-  judge cost $0.02.
+- **A cost 52% of B** for the same tasks.
+- **A never called its advisor** (0 calls in 12 runs across both runs, unprompted), so this
+  compares Sonnet alone with Opus. It is not yet known whether `-p` mode prompts the advisor
+  the way an interactive session does. Interactive Sonnet data is too thin to compare
+  (3 turns since the switch).
+- On the light tasks, A twice answered from the context without changing files, while B made
+  the changes.
+- **The Haiku judge was inconsistent** on 2 of 6 pairs (and on 3 of 6 in the invalid run), and
+  no repo's tests passed offline at the base commit, so no verdict here comes from tests.
+- Plan usage: weekly all-models went from 5% to 6% over both runs, including the building
+  session itself. Judge cost $0.04.
 - **No advice changed**: every class is far below 10 judged tasks.

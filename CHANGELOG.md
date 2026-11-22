@@ -20,8 +20,9 @@
 - **Privacy**: result rows are whitelisted ids, classes, models, costs and verdicts; prompts, replies
   and diffs stay in a private 0700 folder; `hygiene.py --replay-dir` (in `check.sh`) blocks replayed
   prompts from commits.
-- **Pilot** (6 tasks): Opus better 3, uncertain 3, Sonnet better or tie 0; A cost $1.04 vs B $3.32.
-  A made no advisor calls; the Haiku judge was inconsistent on half the pairs. No advice changed.
+- **Pilot** (6 tasks, re-run after a first run whose edits were all refused): Opus better 4,
+  uncertain 2, Sonnet better or tie 0; A cost $2.56 vs B $4.92. A made no advisor calls; the
+  Haiku judge was inconsistent on 2 pairs. No advice changed.
 
 ## v2.2.0 — 2026-11-21
 
