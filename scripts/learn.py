@@ -706,6 +706,26 @@ def load_previous() -> dict:
         return {}
 
 
+METER_DAYS = 30
+
+
+def learn_models() -> dict:
+    """Usage meter summary: API-equivalent cost and cheapest-safe-model advice.
+
+    Never raises: a meter failure must not stop the rest of learning.
+    SKILL_ROUTER_NO_METER=1 turns it off.
+    """
+    if os.environ.get("SKILL_ROUTER_NO_METER") == "1":
+        return {"skipped": "SKILL_ROUTER_NO_METER"}
+    try:
+        import usage_meter
+        m = usage_meter.build(days=METER_DAYS)
+    except Exception as exc:  # noqa: BLE001 - advisory layer, report and move on
+        return {"error": f"{type(exc).__name__}: {exc}"[:200]}
+    return {k: m.get(k) for k in ("window_days", "turns", "sessions", "cost",
+                                  "automated_cost", "classes", "agents", "advice")}
+
+
 def build() -> dict:
     since = time.time() - WINDOW_DAYS * 86400
     events = read_router_log(since)
@@ -732,6 +752,7 @@ def build() -> dict:
         "online": learn_online(events, invs),
         "soft_skips": learn_soft_skips(events),
         "unused_90d": learn_unused(invs),
+        "models": learn_models(),
     }
     overlay.update(learn_discovery(previous, now_iso))
     return overlay
@@ -767,6 +788,14 @@ def summarize(o: dict) -> str:
     for s in o.get("online", [])[:3]:
         where = "on disk, not installed" if s["on_disk"] else s["source"]
         lines.append(f"  install candidate: {s['name']} [{where}] ← {', '.join(s['matched'][:4])}")
+    mod = o.get("models") or {}
+    if mod.get("cost"):
+        mc = mod["cost"]
+        lines.append(f"  usage {mod.get('window_days')}d (API-equiv): main ${mc['main']:.0f}, "
+                     f"sub-agents ${mc['subagents']:.0f}, advisor ${mc['advisor']:.0f}")
+        for cls, a in (mod.get("advice") or {}).items():
+            if a.get("advice"):
+                lines.append(f"  model advice: {cls} → {a['advice']} ({a['reason']})")
     if not o.get("triggers") and c.get("prompts_with_tokens", 0) < TRIGGER_MIN_SUPPORT:
         lines.append("  (trigger learning starts once prompt events accumulate — "
                      "they are written by the router hook from now on)")

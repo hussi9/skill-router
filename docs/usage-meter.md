@@ -1,0 +1,50 @@
+# Usage meter and model advice
+
+`python3 scripts/cli.py usage [--days 7] [--json]`
+
+The meter answers two questions from your own Claude Code history: **what does each
+kind of task cost, per model**, and **which model has been enough for it**.
+
+## How it works
+
+1. **Reads transcripts.** Every assistant message in `~/.claude/projects/*/<session>.jsonl`
+   and each sub-agent transcript (`<session>/subagents/agent-*.jsonl`) carries its model
+   and token usage. Messages split across rows are counted once (by `message.id`).
+2. **Prices them** at published API rates (Opus 5.5 $4/$20, Sonnet 5.5 $2/$10,
+   Haiku 5.5 $0.10/$0.50 up to 100K prompt tokens, Fable 5.2 $8/$40 per million;
+   cache reads and 5m/1h cache writes included). Subscriptions are not billed per
+   token, so this is **API-equivalent dollars**: a weight for comparing, never a bill.
+   Advisor calls (`advisor_message` iterations) are priced at the advisor's model and
+   reported apart.
+3. **Groups by turn and task class.** A turn is one prompt (`promptId`). It joins the
+   router's records by session and prompt id: a confident Jev work tier (light,
+   standard, heavy) is the class, otherwise the router path (BUILD, BROKEN, OPERATE).
+4. **Marks quality.** A turn is *ok* unless your next prompt reads as a correction
+   (keywords such as wrong, broken, revert, still, again) or the turn hit repeated
+   tool errors. Only router keywords are used, never prompt text.
+5. **Advises.** Per class, the cheapest model whose ok rate is within 5 points of the
+   best one, and only when every compared model has at least 30 turns. Otherwise:
+   no advice.
+
+`learn.py` stores the 30-day summary under `models` in
+`~/.claude/skill_router_learned.json` at every session start.
+`SKILL_ROUTER_NO_METER=1` turns that off.
+
+## What it does not do (yet)
+
+- **It does not change any model.** The advice is a reading. Sub-agent dispatch
+  (`task_brief.py`) still uses the Jev tier map.
+- **Observational bias.** Models were chosen on purpose (hard work went to Opus),
+  so a model's ok rate partly reflects the tasks it got. Treat advice as a lead to
+  test, not proof. Broad classes (`unknown`, `path:SKIP`) never get advice for this
+  reason, and only your own interactive prompts count: automated `claude -p` and
+  SDK runs are costed but excluded from advice.
+- **The quality signal is coarse.** Corrections and tool errors miss silent
+  mistakes; review outcomes are not used yet.
+- **No sub-agent advice.** Sub-agent cost is reported by agent type, but there is
+  no per-run quality signal for sub-agents yet.
+
+## Privacy
+
+Only ids, timestamps, model names, token counts and router keywords are read into
+the result. Prompt and reply text is never kept.

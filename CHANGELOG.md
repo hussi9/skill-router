@@ -1,5 +1,22 @@
 # Changelog
 
+## v2.2.0 — 2026-11-21
+
+### Usage meter and model advice
+
+- **`cli.py usage [--days N] [--json]`** (`scripts/usage_meter.py`): reads Claude Code transcripts and
+  prices every assistant message at published API rates (API-equivalent dollars, a weight, not a bill).
+  Reports cost by model, advisor share, cost and ok rate per task class (Jev work tier or router path),
+  and sub-agent cost by agent type. Messages are counted once per `message.id`; advisor iterations are
+  priced at the advisor's model.
+- **Model advice**: per class, the cheapest model whose ok rate is within 5 points of the best, with at
+  least 30 turns per compared model; otherwise none. Only interactive owner prompts count; broad classes
+  never get advice. `learn.py` stores the 30-day summary under `models` (`SKILL_ROUTER_NO_METER=1` skips).
+- **Measured** (owner history, 2026-11-21): 7 days = 2,896 turns, about $3,611 API-equivalent (main $2,653,
+  sub-agents $959, automated SDK runs $882). No task class had enough comparable evidence for advice yet.
+  See `docs/usage-meter.md`.
+- Advisory only: no model is changed. 22 new tests.
+
 ## v2.1.0 (public) — 2026-11-02
 
 ### Wave 3: MCP server
