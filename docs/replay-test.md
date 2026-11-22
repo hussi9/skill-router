@@ -123,10 +123,15 @@ clones sat under `~/.claude`, which Claude Code protects, so all 12 diffs were e
   compares Sonnet alone with Opus. It is not yet known whether `-p` mode prompts the advisor
   the way an interactive session does. Interactive Sonnet data is too thin to compare
   (3 turns since the switch).
-- On the light tasks, A twice answered from the context without changing files, while B made
-  the changes.
-- **The Haiku judge was inconsistent** on 2 of 6 pairs (and on 3 of 6 in the invalid run), and
-  no repo's tests passed offline at the base commit, so no verdict here comes from tests.
+- On both light tasks A changed no files while B did. Whether those tasks needed edits was not
+  checked.
+- **The Haiku judge was inconsistent** on 2 of 6 pairs (and on 3 of 6 in the invalid run). No
+  verdict came from tests. One repo (heavy task) has passing tests, but they start an outside
+  program, and the hardened sandbox (171b2a9) allows only Python to run, so its base check fails
+  there. That is a deliberate trade-off: objective checks work only for tests that run pure Python.
 - Plan usage: weekly all-models went from 5% to 6% over both runs, including the building
   session itself. Judge cost $0.04.
 - **No advice changed**: every class is far below 10 judged tasks.
+- **How to read it:** A losing as plain Sonnet does not show that Sonnet *with* the advisor
+  loses. Before scaling, either get the advisor to fire in `-p` mode or relabel the test as
+  Sonnet vs Opus.

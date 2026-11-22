@@ -1003,7 +1003,7 @@ function replayRow(a, R, k){
   const tot = seg.reduce((t, x) => t + (R[x[0]] || 0), 0);
   const bar = tot ? seg.map(x => (R[x[0]] || 0) ? `<i style="flex:${R[x[0]]};background:${x[1]}"></i>` : "").join("") : "";
   const legend = seg.map(x => `<span><i class="sq" style="background:${x[1]}"></i>${esc(x[2])} <b>${esc(R[x[0]] || 0)}</b></span>`).join("");
-  const cost = (R.cost_a != null || R.cost_b != null) ? `<div class="us-rcost">${esc(A)} <b>${esc(usd(R.cost_a))}</b> vs ${esc(B)} <b>${esc(usd(R.cost_b))}</b> per task</div>` : "";
+  const cost = (R.cost_a != null || R.cost_b != null) ? `<div class="us-rcost">${esc(A)} <b>${esc(usd(R.cost_a))}</b> vs ${esc(B)} <b>${esc(usd(R.cost_b))}</b> per task${R.advisor_calls_a != null ? ` · advisor used <b>${esc(R.advisor_calls_a)}</b>× per task` : ""}</div>` : "";
   const done = j >= min;
   return `<div class="us-replay" title="${esc("A = " + A + " · B = " + B)}"><span class="us-rl">replay · same task, both ways</span>`
     + `<div class="us-meter" title="${esc(j + " of " + min + " judged tasks needed")}"><span>judged</span><span class="us-track"><i style="width:${Math.min(1, j / min) * 100}%;background:${done ? "var(--green)" : "var(--cyan)"}"></i></span><span class="us-r ${done ? "gr" : ""}">${esc(Math.min(j, 9999))}/${esc(min)}</span></div>`
