@@ -7,6 +7,7 @@ real ~/.claude and no model is called. Run: python3 -m pytest tests/test_replay_
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -373,7 +374,34 @@ def test_sandbox_profile_is_tight(tmp_path: Path) -> None:
     prof = rt._sandbox_profile(tmp_path)
     assert "(deny network*)" in prof and "unix-socket" not in prof
     assert "(deny process-exec)" in prof and "(deny file-write*)" in prof
+    assert "(deny mach-lookup)" in prof
+    home = os.path.realpath(os.path.expanduser("~"))
+    assert f'(deny file-read* (subpath "{home}"))' in prof
     assert str(tmp_path.resolve()) in prof
+    assert '(subpath "/private/var/folders")' not in prof and '(subpath "/private/tmp")' not in prof
+
+
+def test_prepare_clone_keeps_git_dir_outside_the_work_tree(tmp_path: Path) -> None:
+    first = _git_repo(tmp_path / "r")
+    gd = rt.prepare_clone(str(tmp_path / "r"), first, tmp_path / "w" / "A")
+    assert (tmp_path / "w" / "A" / ".git").is_file()
+    assert gd.is_dir() and not str(gd).startswith(str(tmp_path / "w" / "A") + os.sep)
+    assert (tmp_path / "w" / "A" / "a.py").read_text() == "x = 1\n"
+
+
+def test_git_diff_ignores_a_tampered_dot_git(tmp_path: Path) -> None:
+    first = _git_repo(tmp_path / "r")
+    clone = tmp_path / "w" / "A"
+    gd = rt.prepare_clone(str(tmp_path / "r"), first, clone)
+    (clone / "a.py").write_text("x = 3\n")
+    evil = tmp_path / "evil.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(evil)], check=True)
+    marker = tmp_path / "pwned"
+    with open(evil / "config", "a") as fh:
+        fh.write(f"[core]\n\tfsmonitor = touch {marker}\n")
+    (clone / ".git").write_text(f"gitdir: {evil}\n")   # the maker repoints .git
+    diff = rt.git_diff(clone, first, gd)
+    assert "+x = 3" in diff and not marker.exists()
 
 
 def test_scrubbed_env_drops_secrets() -> None:

@@ -405,13 +405,17 @@ def verify(setup: str, p: dict) -> tuple[bool, str]:
     return True, ""
 
 
-def prepare_clone(top: str, commit: str, dest: Path) -> None:
-    """A local clone at `commit`, with no remote, so nothing can be pushed from it."""
-    subprocess.run(["git", "clone", "--quiet", "--no-checkout", top, str(dest)],
-                   check=True, capture_output=True, timeout=900)
+def prepare_clone(top: str, commit: str, dest: Path) -> Path:
+    """A local clone at `commit` with no remote. Its git dir lives *beside* the work tree
+    (`<dest>.gitdir`), outside the only folder a maker can touch; returns that git dir."""
+    gitdir = dest.parent / f"{dest.name}.gitdir"
+    subprocess.run(["git", "clone", "--quiet", "--no-checkout", f"--separate-git-dir={gitdir}",
+                    top, str(dest)], check=True, capture_output=True, timeout=900)
+    env = {**os.environ, "GIT_DIR": str(gitdir), "GIT_WORK_TREE": str(dest)}
     subprocess.run(["git", "checkout", "--quiet", "--detach", commit], cwd=dest, check=True,
-                   capture_output=True, timeout=600)
-    subprocess.run(["git", "remote", "remove", "origin"], cwd=dest, capture_output=True)
+                   capture_output=True, timeout=600, env=env)
+    subprocess.run(["git", "remote", "remove", "origin"], cwd=dest, capture_output=True, env=env)
+    return gitdir
 
 
 # After a maker has run, the clone is untrusted: git must not run its hooks, monitors,
@@ -432,10 +436,11 @@ def scrubbed_env(env: Optional[dict] = None) -> dict:
     return {k: v for k, v in env.items() if not _SECRET_ENV.search(k)}
 
 
-def git_fingerprint(clone: Path) -> str:
-    """Hash of .git/config and every hook: a maker must not have changed either."""
+def git_fingerprint(path: Path) -> str:
+    """Hash of a git dir's config and hooks (`path` is the git dir or a repo with .git/)."""
+    gd = path / ".git" if (path / ".git").is_dir() else path
     h = hashlib.sha256()
-    for p in [clone / ".git" / "config", *sorted((clone / ".git" / "hooks").glob("*"))]:
+    for p in [gd / "config", *sorted((gd / "hooks").glob("*"))]:
         h.update(str(p.name).encode())
         try:
             h.update(p.read_bytes())
@@ -444,8 +449,12 @@ def git_fingerprint(clone: Path) -> str:
     return h.hexdigest()
 
 
-def git_diff(clone: Path, commit: str) -> str:
-    env = {**scrubbed_env(), "GIT_CONFIG_NOSYSTEM": "1"}
+def git_diff(clone: Path, commit: str, gitdir: Path) -> str:
+    """The maker's changes, read with the trusted git dir: the clone's own `.git` (which a
+    maker could rewrite) is never consulted, and hooks, monitors, external diff tools,
+    text filters and system attributes are off."""
+    env = {**scrubbed_env(), "GIT_DIR": str(gitdir), "GIT_WORK_TREE": str(clone),
+           "GIT_CONFIG_NOSYSTEM": "1", "GIT_ATTR_NOSYSTEM": "1"}
     subprocess.run(safe_git(["add", "-A"]), cwd=clone, capture_output=True, timeout=300, env=env)
     try:
         p = subprocess.run(safe_git(["diff", "--cached", "--no-color", "--no-ext-diff", "--no-textconv",
@@ -465,8 +474,8 @@ def _private_dir(path: Path) -> Path:
 def run_setup(task: dict, setup: str, work: Path, max_budget: float, timeout: int,
               claude: str = "claude") -> dict:
     clone = work / setup
-    prepare_clone(task["repo_top"], task["commit"], clone)
-    fingerprint = git_fingerprint(clone)
+    gitdir = prepare_clone(task["repo_top"], task["commit"], clone)
+    fingerprint = git_fingerprint(gitdir)
     t0 = time.time()
     try:
         p = subprocess.run(command(setup, max_budget, claude), input=build_prompt(task), cwd=clone,
@@ -481,11 +490,11 @@ def run_setup(task: dict, setup: str, work: Path, max_budget: float, timeout: in
     if parsed["status"] == "ok" and not ok:
         parsed["status"] = "mismatch"
     parsed["verify"] = why
-    if git_fingerprint(clone) != fingerprint:
+    if git_fingerprint(gitdir) != fingerprint:  # should be unreachable: gitdir is outside cwd
         parsed["status"], parsed["verify"] = "mismatch", "git config or hooks changed by the run"
-        parsed["diff"] = ""  # never run git in a clone whose config the maker touched
+        parsed["diff"] = ""
     else:
-        parsed["diff"] = git_diff(clone, task["commit"])
+        parsed["diff"] = git_diff(clone, task["commit"], gitdir)
     (work / f"{setup}.out.json").write_text(raw)
     (work / f"{setup}.diff").write_text(parsed["diff"])
     return parsed
@@ -493,18 +502,30 @@ def run_setup(task: dict, setup: str, work: Path, max_budget: float, timeout: in
 
 # ---- objective check -------------------------------------------------------------
 
+MACH_ALLOW = ("com.apple.system.opendirectoryd.libinfo", "com.apple.system.logger",
+              "com.apple.system.notification_center", "com.apple.SystemConfiguration.configd",
+              "com.apple.system.DirectoryService.libinfo_v1")
+
+
 def _sandbox_profile(clone: Path) -> str:
-    """Seatbelt profile for running model-edited tests: no network at all, writes only in the
-    clone and temp folders, and no program but Python may be started."""
+    """Seatbelt profile for running model-edited tests: no network, no program but Python,
+    writes only inside the clone, no reads of the home folder beyond the clone and the
+    user's Python packages, and only the few system services Python needs."""
+    c = clone.resolve()
+    home = os.path.realpath(HOME)
+    usersite = os.path.realpath(os.path.expanduser("~/Library/Python"))
     py = os.path.realpath(sys.executable)
+    mach = " ".join(f'(global-name "{m}")' for m in MACH_ALLOW)
     return ("(version 1)(allow default)"
             "(deny network*)"
             "(deny process-exec)"
             f'(allow process-exec (literal "{py}") (literal "{sys.executable}") '
             f'(subpath "{os.path.realpath(sys.base_prefix)}"))'
             "(deny file-write*)"
-            f'(allow file-write* (subpath "{clone.resolve()}") (subpath "/private/tmp") '
-            '(subpath "/private/var/folders") (literal "/dev/null") (literal "/dev/tty"))')
+            f'(allow file-write* (subpath "{c}") (literal "/dev/null") (literal "/dev/tty"))'
+            f'(deny file-read* (subpath "{home}"))'
+            f'(allow file-read* (literal "{home}") (subpath "{c}") (subpath "{usersite}"))'
+            f"(deny mach-lookup)(allow mach-lookup {mach})")
 
 
 def has_pytest(clone: Path) -> bool:
@@ -517,10 +538,13 @@ def tests_pass(clone: Path, timeout: int = 300) -> Optional[bool]:
     """Offline pytest run (network and outside writes denied); None when it cannot run."""
     if not has_pytest(clone) or not shutil.which("sandbox-exec"):
         return None
+    tmp = clone / ".replay-tmp"
+    tmp.mkdir(exist_ok=True)
+    env = {**scrubbed_env(), "TMPDIR": str(tmp), "PYTHONDONTWRITEBYTECODE": "1"}
     try:
         p = subprocess.run(["sandbox-exec", "-p", _sandbox_profile(clone), sys.executable, "-P", "-m",
                             "pytest", "-q", "-x", "-p", "no:cacheprovider"], cwd=clone,
-                           capture_output=True, text=True, timeout=timeout, env=scrubbed_env())
+                           capture_output=True, text=True, timeout=timeout, env=env)
     except subprocess.TimeoutExpired:
         return False
     return p.returncode == 0
