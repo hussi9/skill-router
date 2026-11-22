@@ -442,3 +442,20 @@ def test_tests_pass_runs_offline_and_blocks_exec(tmp_path: Path) -> None:
     (tmp_path / "tests" / "test_net.py").write_text(
         "import subprocess\n\ndef test_sh():\n    subprocess.run(['/bin/echo', 'x'], check=True)\n")
     assert rt.tests_pass(tmp_path, timeout=120) is False
+
+
+def test_edit_denials_counted_and_block_the_pair() -> None:
+    raw = _result({"claude-sonnet-5-5": 0.1}, permission_denials=[
+        {"tool_name": "Edit", "tool_input": {}}, {"tool_name": "Read", "tool_input": {}}])
+    assert rt.parse_run(raw)["edit_denials"] == 1
+    assert rt.failure_verdict("blocked", "ok") == "none"
+    assert rt.failure_verdict("ok", "blocked") == "none"
+
+
+def test_scratch_clones_live_outside_claude_config(tmp_path: Path) -> None:
+    root = rt.scratch_dir("t1")
+    try:
+        assert root.is_dir()
+        assert not str(root.resolve()).startswith(str((rt.HOME / ".claude").resolve()))
+    finally:
+        root.rmdir()

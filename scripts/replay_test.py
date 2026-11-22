@@ -360,7 +360,7 @@ def parse_run(raw: str) -> dict:
     """Cost, models, advisor calls and status from `claude -p --output-format json` output."""
     out = {"status": "error", "cost_usd": 0.0, "models": [], "executor_models": [],
            "advisor_calls": 0, "turns": 0, "duration_s": 0.0, "final_text": "",
-           "terminal_reason": None, "denials": 0}
+           "terminal_reason": None, "denials": 0, "edit_denials": 0}
     try:
         data = json.loads(raw)
     except (ValueError, TypeError):
@@ -383,7 +383,10 @@ def parse_run(raw: str) -> dict:
     out["duration_s"] = round(float(res.get("duration_ms") or 0) / 1000, 1)
     out["final_text"] = str(res.get("result") or "")
     out["terminal_reason"] = res.get("terminal_reason")
-    out["denials"] = len(res.get("permission_denials") or [])
+    denials = res.get("permission_denials") or []
+    out["denials"] = len(denials)
+    out["edit_denials"] = sum(1 for d in denials if isinstance(d, dict)
+                              and d.get("tool_name") in ("Edit", "Write", "NotebookEdit"))
     if "max_budget" in str(res.get("subtype") or ""):
         out["status"] = "capped"
     elif res.get("is_error"):
@@ -471,9 +474,15 @@ def _private_dir(path: Path) -> Path:
     return path
 
 
+def scratch_dir(tid: str) -> Path:
+    """Clones live in the system temp folder: Claude Code refuses unattended writes under
+    ~/.claude (its own config), which silently blocked every edit in the first pilot."""
+    return Path(tempfile.mkdtemp(prefix=f"replay-{tid}-"))
+
+
 def run_setup(task: dict, setup: str, work: Path, max_budget: float, timeout: int,
-              claude: str = "claude") -> dict:
-    clone = work / setup
+              claude: str = "claude", scratch: Optional[Path] = None) -> dict:
+    clone = (scratch or work) / setup
     gitdir = prepare_clone(task["repo_top"], task["commit"], clone)
     fingerprint = git_fingerprint(gitdir)
     t0 = time.time()
@@ -489,6 +498,8 @@ def run_setup(task: dict, setup: str, work: Path, max_budget: float, timeout: in
     ok, why = verify(setup, parsed)
     if parsed["status"] == "ok" and not ok:
         parsed["status"] = "mismatch"
+    if parsed["status"] == "ok" and parsed["edit_denials"]:
+        parsed["status"], why = "blocked", f"{parsed['edit_denials']} edits refused by permissions"
     parsed["verify"] = why
     if git_fingerprint(gitdir) != fingerprint:  # should be unreachable: gitdir is outside cwd
         parsed["status"], parsed["verify"] = "mismatch", "git config or hooks changed by the run"
@@ -562,8 +573,9 @@ def objective(base_ok: Optional[bool], a_ok: Optional[bool], b_ok: Optional[bool
 
 
 def failure_verdict(sa: str, sb: str) -> Optional[str]:
-    """A failed, capped or timed-out run loses; a model mismatch voids the pair."""
-    if "mismatch" in (sa, sb):
+    """A failed, capped or timed-out run loses; a model mismatch or blocked edits (a harness
+    fault, not the model's) void the pair."""
+    if "mismatch" in (sa, sb) or "blocked" in (sa, sb):
         return "none"
     a, b = sa == "ok", sb == "ok"
     if a and b:
@@ -729,19 +741,24 @@ def read_quota(path: Path = QUOTA) -> Optional[dict]:
 
 def replay_task(task: dict, i: int, run_dir: Path, args: argparse.Namespace) -> list[dict]:
     work = _private_dir(run_dir / task["task_id"])
+    scratch = scratch_dir(task["task_id"])
     order = ("A", "B") if i % 2 == 0 else ("B", "A")
     results: dict[str, dict] = {}
-    for setup in order:
-        print(f"  [{task['task_id']}] {task['cls']}: setup {setup} …", file=sys.stderr, flush=True)
-        results[setup] = run_setup(task, setup, work, args.budget, args.timeout, args.claude)
-    base_ok = None
-    if not args.no_tests:
-        base = work / "base"
-        prepare_clone(task["repo_top"], task["commit"], base)
-        base_ok = tests_pass(base)
-        if base_ok:
-            for setup in order:
-                results[setup]["tests_ok"] = tests_pass(work / setup)
+    try:
+        for setup in order:
+            print(f"  [{task['task_id']}] {task['cls']}: setup {setup} …", file=sys.stderr, flush=True)
+            results[setup] = run_setup(task, setup, work, args.budget, args.timeout, args.claude, scratch)
+        base_ok = None
+        if not args.no_tests:
+            base = scratch / "base"
+            prepare_clone(task["repo_top"], task["commit"], base)
+            base_ok = tests_pass(base)
+            if base_ok:
+                for setup in order:
+                    results[setup]["tests_ok"] = tests_pass(scratch / setup)
+    finally:
+        if not args.keep_clones:  # clones are regenerable and can be gigabytes each
+            shutil.rmtree(scratch, ignore_errors=True)
     decision = decide(task, results["A"], results["B"], base_ok, args.judge,
                       random.Random(f"{args.seed}:{task['task_id']}"), args.claude)
     summary = {s: {k: v for k, v in r.items() if k not in ("diff", "final_text")}
@@ -856,6 +873,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             r.add_argument("--timeout", type=int, default=1500)
             r.add_argument("--parallel", type=int, default=2)
             r.add_argument("--no-tests", action="store_true")
+            r.add_argument("--keep-clones", action="store_true")
             r.add_argument("--owner-approved", action="store_true")
         else:
             r.add_argument("--run-dir", required=True)
