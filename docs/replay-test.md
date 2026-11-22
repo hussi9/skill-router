@@ -119,10 +119,9 @@ clones sat under `~/.claude`, which Claude Code protects, so all 12 diffs were e
 | **all** | **6** | **B better 4, uncertain 2, A better or tie 0** | **2.56** | **4.92** |
 
 - **A cost 52% of B** for the same tasks.
-- **A never called its advisor** (0 calls in 12 runs across both runs, unprompted), so this
-  compares Sonnet alone with Opus. It is not yet known whether `-p` mode prompts the advisor
-  the way an interactive session does. Interactive Sonnet data is too thin to compare
-  (3 turns since the switch).
+- **Advisor use without a nudge:** 1 call each on the 2 largest tasks (build, operate) and none
+  on the 4 smaller ones. (An earlier counter read only the last message and reported 0; fixed
+  in 5447480.)
 - On both light tasks A changed no files while B did. Whether those tasks needed edits was not
   checked.
 - **The Haiku judge was inconsistent** on 2 of 6 pairs (and on 3 of 6 in the invalid run). No
@@ -132,6 +131,23 @@ clones sat under `~/.claude`, which Claude Code protects, so all 12 diffs were e
 - Plan usage: weekly all-models went from 5% to 6% over both runs, including the building
   session itself. Judge cost $0.04.
 - **No advice changed**: every class is far below 10 judged tasks.
-- **How to read it:** A losing as plain Sonnet does not show that Sonnet *with* the advisor
-  loses. Before scaling, either get the advisor to fire in `-p` mode or relabel the test as
-  Sonnet vs Opus.
+
+**Nudged re-run (2026-11-22, valid):** setup A also gets a short appended system prompt asking it
+to consult the advisor after orienting and before finishing (`ADVISOR_NUDGE`; `--no-nudge` turns
+it off). The advisor fired on the 3 larger tasks (5 calls) and never on the 3 small ones.
+
+| Class | Verdict | A $ (advisor calls) | B $ |
+|---|---|---|---|
+| light | uncertain, uncertain | 0.04 (0), 0.06 (0) | 0.11, 0.21 |
+| standard | B better | 0.15 (0) | 0.70 |
+| heavy | **A better** | 0.17 (1) | 0.14 |
+| path:BUILD | uncertain | 1.96 (2) | 2.06 |
+| path:OPERATE | B better | 1.08 (2) | 1.34 |
+| **all** | **A better 1, B better 2, uncertain 3** | **3.45** | **4.57** |
+
+- With the advisor actually used, A cost 76% of B overall, and close to B on the big tasks
+  (the advisor re-reads the whole transcript at Opus prices, finding U-1).
+- The 4–0 loss of the un-nudged run became 1–2, with 3 unclear. With n = 6 and a Haiku judge,
+  that is a hint, not proof, that Sonnet + advisor holds up better than Sonnet alone.
+- Plan usage: weekly all-models was 6% before this run and 8% after (including this session).
+- No advice changed: every class is far below 10 judged tasks.
