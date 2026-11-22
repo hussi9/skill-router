@@ -9,6 +9,7 @@ Read in order. Each doc has one job.
 | [how-it-works.md](./how-it-works.md) | The 4-step routing pipeline that runs on every task | ~5 min |
 | [customizing.md](./customizing.md) | How to add per-project routing + saved chains | ~3 min |
 | [proof.md](./proof.md) | What the router actually does in real sessions | ~2 min |
+| [token-usage-best-practices.md](./token-usage-best-practices.md) | What drives Claude Code token cost and the rules that cut it | ~4 min |
 
 ## Reference (router consults these at runtime, not user-facing)
 
