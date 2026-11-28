@@ -508,11 +508,12 @@ def check_task_hook(r: Report) -> None:
         r.check("sub-agent hand-off hook wired", False, "settings.json unreadable",
                 "python3 scripts/install_hooks.py")
         return
-    groups = (settings.get("hooks") or {}).get("PreToolUse") or []
+    groups = list((settings.get("hooks") or {}).get("PreToolUse") or []) + \
+        list(plugin_hooks().get("PreToolUse") or [])
     wired = any("task_brief.py" in h.get("command", "")
                 for g in groups if isinstance(g, dict) for h in g.get("hooks", []))
     r.check("sub-agent hand-off hook wired", wired,
-            "PreToolUse Task|Agent → task_brief.py" if wired else "task_brief.py not in settings.json",
+            "PreToolUse Task|Agent → task_brief.py" if wired else "task_brief.py not wired (plugin or settings.json)",
             "python3 scripts/install_hooks.py")
 
 

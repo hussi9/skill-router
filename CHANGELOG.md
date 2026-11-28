@@ -4,6 +4,7 @@
 
 ### Claude Code plugin
 
+- The session-start "Fits your recent work, not installed" line is now opt-in (`SKILL_ROUTER_SESSION_ONLINE=1`); it matched on generic words. Per-prompt external discovery replaces it. `doctor` finds `task_brief` in plugin hooks.
 - The repo is now a Claude Code plugin and its own marketplace: `.claude-plugin/plugin.json`,
   `.claude-plugin/marketplace.json` (plugin `skill-router`, source `./`), the skill at
   `skills/skill-router/SKILL.md`, and every hook in `hooks/hooks.json` via `${CLAUDE_PLUGIN_ROOT}`.

@@ -310,8 +310,21 @@ class TestSessionBrief(unittest.TestCase):
         self.assertIn("fresh-skill", lines[0])
         self.assertNotIn("stale-skill", lines[0])
 
+    def test_online_line_is_opt_in(self) -> None:
+        overlay = {"discovered": {"new": []}, "chains": [],
+                   "online": [{"name": "x", "source": "antigravity", "matched": ["a", "b"]}]}
+        os.environ.pop("SKILL_ROUTER_SESSION_ONLINE", None)
+        self.assertEqual(session_brief.brief(overlay), [])
+        os.environ["SKILL_ROUTER_SESSION_ONLINE"] = "1"
+        try:
+            self.assertEqual(len(session_brief.brief(overlay)), 1)
+        finally:
+            os.environ.pop("SKILL_ROUTER_SESSION_ONLINE", None)
+
     def test_three_lines_at_most(self) -> None:
         fresh = _iso(time.time())
+        os.environ["SKILL_ROUTER_SESSION_ONLINE"] = "1"
+        self.addCleanup(os.environ.pop, "SKILL_ROUTER_SESSION_ONLINE", None)
         lines = session_brief.brief({
             "discovered": {"new": [{"name": f"s{i}", "first_seen": fresh} for i in range(9)]},
             "online": [{"name": "x", "source": "antigravity", "matched": ["a", "b"]}] * 5,

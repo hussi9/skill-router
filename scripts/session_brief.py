@@ -65,8 +65,11 @@ def brief(overlay: dict) -> list[str]:
         lines.append(f"[skill-router] New since last session: {shown}{extra} — "
                      f"the router can announce these now.")
 
+    # v2.4: per-prompt external discovery (external_discovery.py) replaces this
+    # session-level list, which matched on generic words. Opt back in with
+    # SKILL_ROUTER_SESSION_ONLINE=1.
     online = [s for s in overlay.get("online", []) if isinstance(s, dict)][:MAX_ONLINE]
-    if online:
+    if online and os.environ.get("SKILL_ROUTER_SESSION_ONLINE") == "1":
         parts = []
         for s in online:
             where = "already on disk" if s.get("on_disk") else s.get("source", "online")
