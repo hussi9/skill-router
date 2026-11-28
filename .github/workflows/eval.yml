@@ -20,7 +20,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install test runner
-        run: python -m pip install --quiet pytest
+        run: python -m pip install --quiet pytest pyyaml numpy
 
       - name: Unit tests
         run: python -m pytest tests -q
