@@ -212,11 +212,20 @@ def build_index() -> dict:
     # Installed skills share the index (same tokenizer, same df) so the hot path can
     # ask the only question that matters: does an uninstalled skill fit this prompt
     # clearly better than the best one you already have?
+    # v2.4 (eval-driven): an installed skill competes with the same evidence the router
+    # uses for it — its enriched triggers and keywords from skill_index.json, not just the
+    # first 400 description chars. Without them "build a voice agent that answers phone
+    # calls" suggested an uninstalled phone skill over the installed voice-ai-development.
+    enriched = {}
+    for e in _read(_claude() / "skill_index.json").get("entries", []) or []:
+        if isinstance(e, dict) and e.get("name"):
+            enriched[e["name"]] = " ".join([str(x) for x in (e.get("use_when") or [])]
+                                           + [str(x) for x in (e.get("keywords") or [])])
     for e in _read(_local_catalog()).get("entries", []) or []:
         if not isinstance(e, dict) or not e.get("invokable") or not e.get("name"):
             continue
         toks = tokens(" ".join([e["name"].split(":")[-1].replace("-", " ")] * 2
-                               + [str(e.get("description") or "")[:400]]))
+                               + [str(e.get("description") or "")[:400], enriched.get(e["name"], "")]))
         if toks:
             docs.append({"name": e["name"], "installed": True, "terms": toks})
     df: dict[str, int] = {}

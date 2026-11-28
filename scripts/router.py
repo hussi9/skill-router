@@ -193,6 +193,11 @@ OPERATE_RE = _re(
 SKIP_RE = _re(
     # Harness text that arrives as a user turn: the skill it names is already loaded.
     r"^\s*\(Re-invocation of /",
+    # A bare go-ahead names no work of its own ("sounds good, go ahead" routed to
+    # copywriting in the v2.4 eval). The work it approves was routed when it was asked.
+    r"^\s*(?:(?:ok(?:ay)?|sure|yes|yep|yeah|great|cool|perfect|nice|sounds good|looks good|"
+    r"lgtm|thanks?|thank you|go ahead|proceed|do it|continue|carry on|go for it|please)"
+    r"[\s,.!]*)+$",
     # Anchored short questions (factual lookup / explanation)
     r"^\s*what does\b", r"^\s*what is\b", r"^\s*how does\b", r"^\s*how do i\b",
     r"^\s*explain\b", r"^\s*show me\b", r"^\s*where (is|are)\b",
@@ -2918,6 +2923,15 @@ def _card_confident(chain: list[Step]) -> "bool | float":
     return False
 
 
+def _installed_evidence(prompt: str) -> bool:
+    """An installed domain skill has distinctive (not just vocabulary) evidence for the prompt."""
+    try:
+        import index_match  # type: ignore[import-not-found]
+        return index_match.classify(prompt).confidence in ("high", "low")
+    except Exception:
+        return False
+
+
 def _external_block(prompt: str, path: str, card_confident: "bool | float",
                     record: bool) -> Optional[str]:
     """Rendered suggestion lines, "" for none, or None when the cached index is
@@ -2926,6 +2940,10 @@ def _external_block(prompt: str, path: str, card_confident: "bool | float",
         return ""
     if _work_signal(prompt) < WORK_AT:
         return ""
+    if card_confident is False and _installed_evidence(prompt):
+        # v2.4 (eval-driven): no domain card, but an installed skill has distinctive
+        # evidence for this prompt — an outside skill must clear the higher margin.
+        card_confident = EXTERNAL_BEAT_CARD
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import external_discovery  # type: ignore[import-not-found]

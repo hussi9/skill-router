@@ -524,6 +524,16 @@ _IMPERATIVE = re.compile(
     r"archive|fix|debug|run|test|convert|move|rename|extract|split|wire|hook|connect|"
     r"prepare|record|post|send|open|cut|bump|redesign|polish|improve|rework|rewrite)\b",
     re.IGNORECASE)
+# v2.4 (eval-driven): everyday work verbs the list above misses — "use the claude API ...",
+# "plan the migration ...", "summarize this video". Many double as nouns ("Plan looks
+# fine", "Map of the city ..."), so they only count with an object right after them;
+# the object words are defined with the work signal below.
+_OBJECT_VERBS = (
+    r"use|plan|execute|pick|choose|load|call|estimate|map|transcribe|summari[sz]e|translate|"
+    r"format|copyedit|proofread|edit|co-?author|reduce|stabili[sz]e|speed|interview|outline|"
+    r"scrape|crawl|fetch|download|upload|sync|import|export|benchmark|profile|measure|"
+    r"monitor|track|render|animate|illustrate|locali[sz]e|document|install|remove|delete|"
+    r"organi[sz]e|sort|restore|backfill|harden|secure|lint|verify|wrap|do|tell|give|set")
 _REQUEST_MARKERS = re.compile(
     r"\b(please|can you|could you|would you|let'?s|help me|i need|i want|go ahead|"
     r"make sure|we need|we should|you should|i'?d like)\b", re.IGNORECASE)
@@ -533,7 +543,8 @@ def is_request(text: str) -> bool:
     """A request for work, as opposed to a statement or a musing.
     'tidy up the helpers folder' → yes. 'the recent refactor broke the auth
     flow' → no (BROKEN still catches it through its own signal words)."""
-    return bool(_IMPERATIVE.match(text) or _REQUEST_MARKERS.search(text))
+    return bool(_IMPERATIVE.match(text) or _REQUEST_MARKERS.search(text)
+                or _OBJECT_VERB_LEAD.match(text))
 
 
 # ---- work signal (shortlist gate only; detect_path and route cards do not use it) ----
@@ -556,6 +567,9 @@ _EXTRA_IMPERATIVE = re.compile(
     r"use|start|continue|finish|redo|retry|rerun|resume|translate|summari[sz]e)" + _OBJECT,
     re.IGNORECASE)
 _IMPERATIVE_WITH_OBJECT = re.compile(_IMPERATIVE.pattern + _OBJECT, re.IGNORECASE)
+_OBJECT_VERB_LEAD = re.compile(
+    r"^\s*(?:please\s+|can you\s+|could you\s+|let'?s\s+|now\s+|then\s+|also\s+)?"
+    r"(?:" + _OBJECT_VERBS + r")" + _OBJECT, re.IGNORECASE)
 # Request markers is_request leaves out: short forms and proposals for shared work.
 _REQUEST_EXTRA = re.compile(
     r"\b(?:can|could|would) u\b|\bpl[sz]\b|\b(?:can|could|shall) we\b|"
@@ -606,9 +620,10 @@ def _instructs(text: str) -> bool:
     first = sentences[0]
     rest = _ACK_LEAD.sub("", first, count=1)
     if (_IMPERATIVE.match(first) or _IMPERATIVE.match(rest) or _EXTRA_IMPERATIVE.match(rest)
-            or _DO_LEAD.match(first)):
+            or _DO_LEAD.match(first) or _OBJECT_VERB_LEAD.match(rest)):
         return True
-    return any(_IMPERATIVE_WITH_OBJECT.match(_ACK_LEAD.sub("", x, count=1)) for x in sentences[1:])
+    return any(_IMPERATIVE_WITH_OBJECT.match(_ACK_LEAD.sub("", x, count=1))
+               or _OBJECT_VERB_LEAD.match(_ACK_LEAD.sub("", x, count=1)) for x in sentences[1:])
 
 
 def work_signal(prompt: str) -> float:
@@ -637,6 +652,17 @@ def work_signal(prompt: str) -> float:
     return 0.3
 
 
+_CLAUSE = re.compile(r"(?<=[.!;,:])\s+|\s+[-\u2013\u2014]\s+|\n+")
+
+
+def _instructs_clause(text: str) -> bool:
+    """A later clause is an imperative with an object: "the query takes 9 s, make it fast",
+    "the slow log shows a seq scan, add the right index". (v2.4, eval-driven.)"""
+    parts = [x for x in _CLAUSE.split(text) if x.strip()]
+    return any(_IMPERATIVE_WITH_OBJECT.match(_ACK_LEAD.sub("", x, count=1))
+               or _OBJECT_VERB_LEAD.match(_ACK_LEAD.sub("", x, count=1)) for x in parts[1:])
+
+
 def detect_path(prompt: str) -> str:
     text = prompt.strip()
     if not text or _NOISE.search(text):
@@ -645,7 +671,7 @@ def detect_path(prompt: str) -> str:
         return "QUESTION"
     if _BROKEN.search(text):
         return "BROKEN"
-    if not is_request(text):
+    if not (is_request(text) or _instructs_clause(text)):
         return "NONE"
     # "review the design", "audit the landing page": the operation verb is
     # the intent; the noun that happens to be a BUILD word is its object.
