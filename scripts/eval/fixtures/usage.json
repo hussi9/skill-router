@@ -1,0 +1,306 @@
+{
+ "fixture": true,
+ "skills": {
+  "3dviz-pro-max": {
+   "pref": 0.043
+  },
+  "acceptance-orchestrator": {
+   "pref": 0.209
+  },
+  "ad-creative": {
+   "pref": 0.295
+  },
+  "advanced-evaluation": {
+   "pref": 0.147
+  },
+  "agent-evaluation": {
+   "pref": 0.27
+  },
+  "agents-md": {
+   "pref": 0.254
+  },
+  "ai-agent-development": {
+   "pref": 0.144
+  },
+  "ai-agents-architect": {
+   "pref": 0.27
+  },
+  "android_ui_verification": {
+   "pref": 0.201
+  },
+  "animate": {
+   "pref": 0.334
+  },
+  "anthropic-skills:skill-creator": {
+   "pref": 0.037
+  },
+  "app-store-optimization": {
+   "pref": 0.258
+  },
+  "apple-design": {
+   "pref": 0.075
+  },
+  "architecture-decision-records": {
+   "pref": 0.104
+  },
+  "artifact-capabilities": {
+   "pref": 0.05
+  },
+  "artifact-design": {
+   "pref": 0.934
+  },
+  "artifact-diagramming": {
+   "pref": 0.252
+  },
+  "better-accessibility": {
+   "pref": 0.147
+  },
+  "better-colors": {
+   "pref": 0.081
+  },
+  "better-layout": {
+   "pref": 0.256
+  },
+  "better-typography": {
+   "pref": 0.147
+  },
+  "better-ui": {
+   "pref": 0.277
+  },
+  "building-native-ui": {
+   "pref": 0.035
+  },
+  "canvas-design": {
+   "pref": 0.043
+  },
+  "claude-api": {
+   "pref": 0.246
+  },
+  "claude-mem:babysit": {
+   "pref": 0.058
+  },
+  "claude-mem:do": {
+   "pref": 0.037
+  },
+  "claude-mem:handoff": {
+   "pref": 0.113
+  },
+  "claude-mem:make-plan": {
+   "pref": 0.233
+  },
+  "code-review": {
+   "pref": 0.658
+  },
+  "code-review:code-review": {
+   "pref": 0.015
+  },
+  "commit": {
+   "pref": 0.71
+  },
+  "content-strategy": {
+   "pref": 0.295
+  },
+  "context-mode:ctx-upgrade": {
+   "pref": 0.177
+  },
+  "copywriting": {
+   "pref": 0.323
+  },
+  "dataviz": {
+   "pref": 0.104
+  },
+  "debugger": {
+   "pref": 0.43
+  },
+  "deep-research": {
+   "pref": 0.026
+  },
+  "design-orchestration": {
+   "pref": 0.08
+  },
+  "design-review": {
+   "pref": 0.071
+  },
+  "design-taste-frontend": {
+   "pref": 0.974
+  },
+  "dispatching-parallel-agents": {
+   "pref": 0.004
+  },
+  "documentation": {
+   "pref": 0.092
+  },
+  "emil-design-eng": {
+   "pref": 0.145
+  },
+  "expo-dev-client": {
+   "pref": 0.185
+  },
+  "file-organizer": {
+   "pref": 0.105
+  },
+  "find-animation-opportunities": {
+   "pref": 0.285
+  },
+  "find-skills": {
+   "pref": 0.094
+  },
+  "frontend-design": {
+   "pref": 0.089
+  },
+  "frontend-design:frontend-design": {
+   "pref": 0.509
+  },
+  "grilling": {
+   "pref": 0.182
+  },
+  "handoff": {
+   "pref": 0.18
+  },
+  "imagen": {
+   "pref": 0.201
+  },
+  "impeccable": {
+   "pref": 1.0
+  },
+  "instagram": {
+   "pref": 0.096
+  },
+  "llm-evaluation": {
+   "pref": 0.23
+  },
+  "loop": {
+   "pref": 0.602
+  },
+  "marketing-skills:ad-creative": {
+   "pref": 0.005
+  },
+  "mattpocock-skills:prototype": {
+   "pref": 0.093
+  },
+  "minimalist-ui": {
+   "pref": 0.1
+  },
+  "notion-automation": {
+   "pref": 0.099
+  },
+  "pick-ui-library": {
+   "pref": 0.894
+  },
+  "postiz:postiz": {
+   "pref": 0.096
+  },
+  "product-design": {
+   "pref": 0.129
+  },
+  "product-inventor": {
+   "pref": 0.18
+  },
+  "product-manager": {
+   "pref": 0.27
+  },
+  "programmatic-seo": {
+   "pref": 0.101
+  },
+  "remotion": {
+   "pref": 0.079
+  },
+  "remotion-best-practices": {
+   "pref": 0.101
+  },
+  "remotion-captions": {
+   "pref": 0.109
+  },
+  "remotion-create": {
+   "pref": 0.132
+  },
+  "review-animations": {
+   "pref": 0.043
+  },
+  "schedule": {
+   "pref": 0.054
+  },
+  "search-specialist": {
+   "pref": 0.146
+  },
+  "senior-frontend": {
+   "pref": 0.161
+  },
+  "simplify": {
+   "pref": 0.002
+  },
+  "skill-creator": {
+   "pref": 0.155
+  },
+  "social-content": {
+   "pref": 0.094
+  },
+  "superpowers:brainstorming": {
+   "pref": 0.965
+  },
+  "superpowers:diagnosing-superpowers": {
+   "pref": 0.318
+  },
+  "superpowers:dispatching-parallel-agents": {
+   "pref": 0.004
+  },
+  "superpowers:executing-plans": {
+   "pref": 0.739
+  },
+  "superpowers:finishing-a-development-branch": {
+   "pref": 0.519
+  },
+  "superpowers:receiving-code-review": {
+   "pref": 0.147
+  },
+  "superpowers:requesting-code-review": {
+   "pref": 0.05
+  },
+  "superpowers:subagent-driven-development": {
+   "pref": 0.775
+  },
+  "superpowers:systematic-debugging": {
+   "pref": 0.924
+  },
+  "superpowers:test-driven-development": {
+   "pref": 0.475
+  },
+  "superpowers:using-git-worktrees": {
+   "pref": 0.091
+  },
+  "superpowers:verification-before-completion": {
+   "pref": 0.532
+  },
+  "superpowers:writing-plans": {
+   "pref": 0.936
+  },
+  "superpowers:writing-skills": {
+   "pref": 0.295
+  },
+  "theme-factory": {
+   "pref": 0.05
+  },
+  "typesafe:typesafe-ai": {
+   "pref": 0.442
+  },
+  "ui-ux-pro-max": {
+   "pref": 0.447
+  },
+  "update-config": {
+   "pref": 0.239
+  },
+  "uxui-principles": {
+   "pref": 0.086
+  },
+  "visual-emotion-engineer": {
+   "pref": 0.127
+  },
+  "workflow-authoring": {
+   "pref": 0.227
+  },
+  "youtube-summarizer": {
+   "pref": 0.314
+  }
+ },
+ "version": 1
+}

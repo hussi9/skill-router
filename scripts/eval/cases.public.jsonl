@@ -1,0 +1,139 @@
+{"id": "in-001", "type": "installed", "prompt": "TypeError: cannot read properties of undefined (reading 'map') in ProductList.tsx", "expect": ["systematic-debugging", "debugger"], "by": "grok-bot-2026-11-28"}
+{"id": "in-002", "type": "installed", "prompt": "the checkout page crashes with a white screen after the last deploy", "expect": ["systematic-debugging", "debugger"], "by": "grok-bot-2026-11-28"}
+{"id": "in-003", "type": "installed", "prompt": "our jest suite has 12 failing tests since the refactor, find out why", "expect": ["systematic-debugging", "debugger", "test-driven-development"], "by": "grok-bot-2026-11-28"}
+{"id": "in-004", "type": "installed", "prompt": "postgres query on the orders table takes 9 seconds, make it fast", "expect": ["postgresql-optimization"], "by": "grok-bot-2026-11-28"}
+{"id": "in-005", "type": "installed", "prompt": "the slow query log shows a seq scan on invoices, add the right index", "expect": ["postgresql-optimization"], "by": "grok-bot-2026-11-28"}
+{"id": "in-006", "type": "installed", "prompt": "lighthouse says LCP is 6s on the landing page, speed it up", "expect": ["web-performance-optimization"], "by": "grok-bot-2026-11-28"}
+{"id": "in-007", "type": "installed", "prompt": "the bundle is 4MB and first load is slow, cut it down", "expect": ["web-performance-optimization", "react-best-practices"], "by": "grok-bot-2026-11-28"}
+{"id": "in-008", "type": "installed", "prompt": "typescript throws 40 generic constraint errors after upgrading to 5.6", "expect": ["typescript-expert", "systematic-debugging", "debugger"], "by": "grok-bot-2026-11-28"}
+{"id": "in-009", "type": "installed", "prompt": "expo build fails on eas with a gradle error", "expect": ["expo-deployment", "upgrading-expo", "systematic-debugging", "debugger"], "by": "grok-bot-2026-11-28"}
+{"id": "in-010", "type": "installed", "prompt": "playwright e2e test for login is flaky on CI, stabilize it", "expect": ["playwright-skill", "playwright", "systematic-debugging", "debugger"], "by": "grok-bot-2026-11-28"}
+{"id": "in-011", "type": "installed", "prompt": "build a pricing page with three tiers and a monthly/yearly toggle", "expect": ["frontend-design", "landing-page-generator", "page-cro", "senior-frontend", "pricing-strategy"], "by": "grok-bot-2026-11-28"}
+{"id": "in-012", "type": "installed", "prompt": "design a dark dashboard UI for our analytics app", "expect": ["frontend-design", "frontend-ui-dark-ts", "ui-ux-pro-max", "design-taste-frontend", "ui-ux-designer"], "by": "grok-bot-2026-11-28"}
+{"id": "in-013", "type": "installed", "prompt": "make the settings screen look less generic, it looks like every AI app", "expect": ["design-taste-frontend", "impeccable", "frontend-design", "minimalist-ui", "better-ui"], "by": "grok-bot-2026-11-28"}
+{"id": "in-014", "type": "installed", "prompt": "add tailwind utility patterns for cards and forms in our design system", "expect": ["tailwind-patterns", "frontend-design"], "by": "grok-bot-2026-11-28"}
+{"id": "in-015", "type": "installed", "prompt": "build a landing page for a meditation app waitlist", "expect": ["landing-page-generator", "frontend-design", "page-cro"], "by": "grok-bot-2026-11-28"}
+{"id": "in-016", "type": "installed", "prompt": "the color palette is muddy, pick better colors with proper contrast", "expect": ["better-colors", "theme-factory"], "by": "grok-bot-2026-11-28"}
+{"id": "in-017", "type": "installed", "prompt": "fix the typography scale and font pairing on the blog", "expect": ["better-typography", "frontend-design"], "by": "grok-bot-2026-11-28"}
+{"id": "in-018", "type": "installed", "prompt": "add subtle animations when cards enter the viewport", "expect": ["improve-animations", "find-animation-opportunities", "animate", "review-animations"], "by": "grok-bot-2026-11-28"}
+{"id": "in-019", "type": "installed", "prompt": "audit our web app for WCAG accessibility issues", "expect": ["accessibility-compliance-accessibility-audit", "fixing-accessibility", "better-accessibility"], "by": "grok-bot-2026-11-28"}
+{"id": "in-020", "type": "installed", "prompt": "build a 3d product viewer with three.js on the homepage", "expect": ["3d-web-experience", "3dviz-pro-max"], "by": "grok-bot-2026-11-28"}
+{"id": "in-021", "type": "installed", "prompt": "design an iOS settings screen following Apple human interface guidelines", "expect": ["hig-foundations", "hig-patterns", "hig-components-layout", "apple-design", "mobile-design", "building-native-ui"], "by": "grok-bot-2026-11-28"}
+{"id": "in-022", "type": "installed", "prompt": "pick a UI component library for a new react admin app", "expect": ["pick-ui-library", "frontend-design"], "by": "grok-bot-2026-11-28"}
+{"id": "in-023", "type": "installed", "prompt": "turn this screenshot of a website into a react component", "expect": ["frontend-design", "senior-frontend", "variant"], "by": "grok-bot-2026-11-28"}
+{"id": "in-024", "type": "installed", "prompt": "build a native expo screen with a tab bar and stack navigation", "expect": ["building-native-ui", "frontend-mobile-development-component-scaffold", "mobile-design"], "by": "grok-bot-2026-11-28"}
+{"id": "in-025", "type": "installed", "prompt": "make a theme for our slides and docs with consistent fonts and colors", "expect": ["theme-factory", "canvas-design"], "by": "grok-bot-2026-11-28"}
+{"id": "in-026", "type": "installed", "prompt": "create a poster style visual for our launch event", "expect": ["canvas-design", "imagen", "ai-studio-image"], "by": "grok-bot-2026-11-28"}
+{"id": "in-027", "type": "installed", "prompt": "integrate stripe checkout and webhooks for subscriptions", "expect": ["stripe-integration"], "by": "grok-bot-2026-11-28"}
+{"id": "in-028", "type": "installed", "prompt": "add stripe billing portal so users can cancel their plan", "expect": ["stripe-integration"], "by": "grok-bot-2026-11-28"}
+{"id": "in-029", "type": "installed", "prompt": "build an MCP server that exposes our internal ticket API to Claude", "expect": ["mcp-builder"], "by": "grok-bot-2026-11-28"}
+{"id": "in-030", "type": "installed", "prompt": "write a cloudflare worker that proxies and caches our API", "expect": ["cloudflare-workers-expert"], "by": "grok-bot-2026-11-28"}
+{"id": "in-031", "type": "installed", "prompt": "call the gemini API with structured output from our node backend", "expect": ["gemini-api-integration"], "by": "grok-bot-2026-11-28"}
+{"id": "in-032", "type": "installed", "prompt": "use the anthropic claude API with tool use in python", "expect": ["claude-api"], "by": "grok-bot-2026-11-28"}
+{"id": "in-033", "type": "installed", "prompt": "set up an embedding pipeline and pick a vector chunking strategy for our docs", "expect": ["embedding-strategies"], "by": "grok-bot-2026-11-28"}
+{"id": "in-034", "type": "installed", "prompt": "build a voice agent that answers phone calls", "expect": ["voice-ai-development"], "by": "grok-bot-2026-11-28"}
+{"id": "in-035", "type": "installed", "prompt": "run a local llm with ollama for offline summarization", "expect": ["local-llm-expert"], "by": "grok-bot-2026-11-28"}
+{"id": "in-036", "type": "installed", "prompt": "load a hugging face dataset and push a cleaned split", "expect": ["hugging-face-datasets"], "by": "grok-bot-2026-11-28"}
+{"id": "in-037", "type": "installed", "prompt": "design a multi-cloud architecture across aws and gcp for failover", "expect": ["multi-cloud-architecture", "cloud-architect"], "by": "grok-bot-2026-11-28"}
+{"id": "in-038", "type": "installed", "prompt": "cut our aws bill, the ec2 and rds costs doubled", "expect": ["cost-optimization", "cloud-architect"], "by": "grok-bot-2026-11-28"}
+{"id": "in-039", "type": "installed", "prompt": "add i18n with french and arabic translations to the next.js app", "expect": ["i18n-localization"], "by": "grok-bot-2026-11-28"}
+{"id": "in-040", "type": "installed", "prompt": "set up google analytics events for the signup funnel", "expect": ["analytics-tracking", "google-analytics-automation"], "by": "grok-bot-2026-11-28"}
+{"id": "in-041", "type": "installed", "prompt": "automate our notion database to create tasks from new emails", "expect": ["notion-automation"], "by": "grok-bot-2026-11-28"}
+{"id": "in-042", "type": "installed", "prompt": "scaffold a new feature end to end: api route, service, tests", "expect": ["backend-development-feature-development", "feature-dev", "writing-plans"], "by": "grok-bot-2026-11-28"}
+{"id": "in-043", "type": "installed", "prompt": "write an architecture decision record for moving to event sourcing", "expect": ["architecture-decision-records"], "by": "grok-bot-2026-11-28"}
+{"id": "in-044", "type": "installed", "prompt": "review the architecture of this service for scaling problems", "expect": ["architect-review", "architecture", "improve-codebase-architecture"], "by": "grok-bot-2026-11-28"}
+{"id": "in-045", "type": "installed", "prompt": "set up a git worktree so I can work on two branches at once", "expect": ["using-git-worktrees"], "by": "grok-bot-2026-11-28"}
+{"id": "in-046", "type": "installed", "prompt": "create a feature branch and a draft PR for the auth work", "expect": ["create-branch", "github", "finishing-a-development-branch"], "by": "grok-bot-2026-11-28"}
+{"id": "in-047", "type": "installed", "prompt": "write a good commit message for these staged changes", "expect": ["commit"], "by": "grok-bot-2026-11-28"}
+{"id": "in-048", "type": "installed", "prompt": "open GitHub issues for each TODO in the codebase", "expect": ["issues", "github", "create-issue-gate"], "by": "grok-bot-2026-11-28"}
+{"id": "in-049", "type": "installed", "prompt": "automate filling the vendor portal form in a browser", "expect": ["browser-automation", "playwright-skill", "playwright"], "by": "grok-bot-2026-11-28"}
+{"id": "in-050", "type": "installed", "prompt": "plan the migration from REST to GraphQL before we write code", "expect": ["writing-plans", "plan-writing", "brainstorming"], "by": "grok-bot-2026-11-28"}
+{"id": "in-051", "type": "installed", "prompt": "execute the plan in docs/plan.md step by step", "expect": ["executing-plans", "subagent-driven-development"], "by": "grok-bot-2026-11-28"}
+{"id": "in-052", "type": "installed", "prompt": "brainstorm features for a habit tracking app", "expect": ["brainstorming", "multi-agent-brainstorming", "product-inventor"], "by": "grok-bot-2026-11-28"}
+{"id": "in-053", "type": "installed", "prompt": "write tests first for the new discount calculator", "expect": ["test-driven-development"], "by": "grok-bot-2026-11-28"}
+{"id": "in-054", "type": "installed", "prompt": "review my PR before I merge it", "expect": ["requesting-code-review", "code-review", "code-reviewer", "comprehensive-review-full-review"], "by": "grok-bot-2026-11-28"}
+{"id": "in-055", "type": "installed", "prompt": "do a thorough code review of the payments module", "expect": ["code-review", "code-reviewer", "comprehensive-review-full-review", "requesting-code-review"], "by": "grok-bot-2026-11-28"}
+{"id": "in-056", "type": "installed", "prompt": "simplify this 600 line service, it is hard to read", "expect": ["code-simplifier", "simplify", "improve-codebase-architecture"], "by": "grok-bot-2026-11-28"}
+{"id": "in-057", "type": "installed", "prompt": "run these three independent research tasks in parallel with subagents", "expect": ["dispatching-parallel-agents", "subagent-driven-development"], "by": "grok-bot-2026-11-28"}
+{"id": "in-058", "type": "installed", "prompt": "before saying it's done, verify the deploy actually works", "expect": ["verification-before-completion"], "by": "grok-bot-2026-11-28"}
+{"id": "in-059", "type": "installed", "prompt": "wrap up this branch: tests, merge or PR, cleanup", "expect": ["finishing-a-development-branch"], "by": "grok-bot-2026-11-28"}
+{"id": "in-060", "type": "installed", "prompt": "write a new Claude skill for reviewing terraform plans", "expect": ["writing-skills", "skill-creator", "skill-writer", "skill-developer", "skill-creator-ms"], "by": "grok-bot-2026-11-28"}
+{"id": "in-061", "type": "installed", "prompt": "write an AGENTS.md for this repo", "expect": ["agents-md"], "by": "grok-bot-2026-11-28"}
+{"id": "in-062", "type": "installed", "prompt": "interview me hard about this product idea before I build it", "expect": ["grill-me", "grilling"], "by": "grok-bot-2026-11-28"}
+{"id": "in-063", "type": "installed", "prompt": "find a skill that can help with excel pivot tables", "expect": ["find-skills"], "by": "grok-bot-2026-11-28"}
+{"id": "in-064", "type": "installed", "prompt": "write API reference docs for our SDK", "expect": ["documentation-generation-doc-generate", "documentation", "docs-architect", "documentation-templates"], "by": "grok-bot-2026-11-28"}
+{"id": "in-065", "type": "installed", "prompt": "co-author a design doc for the new billing system with me", "expect": ["doc-coauthoring"], "by": "grok-bot-2026-11-28"}
+{"id": "in-066", "type": "installed", "prompt": "rewrite this paragraph so it doesn't sound AI generated", "expect": ["avoid-ai-writing", "beautiful-prose", "better-writing", "copy-editing"], "by": "grok-bot-2026-11-28"}
+{"id": "in-067", "type": "installed", "prompt": "copyedit the launch blog post for grammar and flow", "expect": ["copy-editing", "better-writing", "beautiful-prose"], "by": "grok-bot-2026-11-28"}
+{"id": "in-068", "type": "installed", "prompt": "write a blog post about our open source release", "expect": ["blog-writing-guide", "content-creator", "content-marketer"], "by": "grok-bot-2026-11-28"}
+{"id": "in-069", "type": "installed", "prompt": "deep research the market for AI note taking apps with citations", "expect": ["deep-research", "competitive-landscape", "market-sizing-analysis", "search-specialist"], "by": "grok-bot-2026-11-28"}
+{"id": "in-070", "type": "installed", "prompt": "format the bibliography in APA and check the citations", "expect": ["citation-management"], "by": "grok-bot-2026-11-28"}
+{"id": "in-071", "type": "installed", "prompt": "transcribe this podcast audio file to text", "expect": ["audio-transcriber"], "by": "grok-bot-2026-11-28"}
+{"id": "in-072", "type": "installed", "prompt": "summarize this youtube video", "expect": ["youtube-summarizer"], "by": "grok-bot-2026-11-28"}
+{"id": "in-073", "type": "installed", "prompt": "tell a data story with these quarterly churn numbers", "expect": ["data-storytelling"], "by": "grok-bot-2026-11-28"}
+{"id": "in-074", "type": "installed", "prompt": "write a prompt template library for our support bot", "expect": ["prompt-library", "prompt-engineering-patterns"], "by": "grok-bot-2026-11-28"}
+{"id": "in-075", "type": "installed", "prompt": "improve this system prompt, the model ignores instructions", "expect": ["prompt-engineering-patterns"], "by": "grok-bot-2026-11-28"}
+{"id": "in-076", "type": "installed", "prompt": "build an eval harness for our RAG answers with an LLM judge", "expect": ["llm-evaluation", "evaluation", "agent-evaluation", "advanced-evaluation"], "by": "grok-bot-2026-11-28"}
+{"id": "in-077", "type": "installed", "prompt": "write the landing page copy for our dev tool", "expect": ["copywriting", "copywriting-psychologist", "page-cro"], "by": "grok-bot-2026-11-28"}
+{"id": "in-078", "type": "installed", "prompt": "our signup page converts at 2%, improve conversion", "expect": ["signup-flow-cro", "page-cro", "onboarding-cro"], "by": "grok-bot-2026-11-28"}
+{"id": "in-079", "type": "installed", "prompt": "improve onboarding activation in the first session", "expect": ["onboarding-cro"], "by": "grok-bot-2026-11-28"}
+{"id": "in-080", "type": "installed", "prompt": "design the paywall and upgrade screen for the free plan", "expect": ["paywall-upgrade-cro", "price-psychology-strategist", "pricing-strategy"], "by": "grok-bot-2026-11-28"}
+{"id": "in-081", "type": "installed", "prompt": "set pricing tiers for our SaaS", "expect": ["pricing-strategy", "price-psychology-strategist"], "by": "grok-bot-2026-11-28"}
+{"id": "in-082", "type": "installed", "prompt": "write a 5 email onboarding drip sequence", "expect": ["email-sequence"], "by": "grok-bot-2026-11-28"}
+{"id": "in-083", "type": "installed", "prompt": "reduce churn: design a cancel flow with save offers", "expect": ["churn-prevention"], "by": "grok-bot-2026-11-28"}
+{"id": "in-084", "type": "installed", "prompt": "plan a product hunt launch for next month", "expect": ["launch-strategy"], "by": "grok-bot-2026-11-28"}
+{"id": "in-085", "type": "installed", "prompt": "give me 20 marketing ideas for a b2b analytics tool", "expect": ["marketing-ideas", "marketing-psychology"], "by": "grok-bot-2026-11-28"}
+{"id": "in-086", "type": "installed", "prompt": "set up a referral program that rewards both sides", "expect": ["referral-program"], "by": "grok-bot-2026-11-28"}
+{"id": "in-087", "type": "installed", "prompt": "plan google and meta paid ad campaigns with a $5k budget", "expect": ["paid-ads", "ad-creative"], "by": "grok-bot-2026-11-28"}
+{"id": "in-088", "type": "installed", "prompt": "write facebook ad creative variations for the summer sale", "expect": ["ad-creative", "paid-ads"], "by": "grok-bot-2026-11-28"}
+{"id": "in-089", "type": "installed", "prompt": "do an SEO audit of our marketing site", "expect": ["seo-audit", "ai-seo"], "by": "grok-bot-2026-11-28"}
+{"id": "in-090", "type": "installed", "prompt": "add schema.org structured data for our product pages", "expect": ["seo-schema"], "by": "grok-bot-2026-11-28"}
+{"id": "in-091", "type": "installed", "prompt": "generate 500 programmatic SEO pages for city + service keywords", "expect": ["programmatic-seo", "seo-programmatic"], "by": "grok-bot-2026-11-28"}
+{"id": "in-092", "type": "installed", "prompt": "optimize our app store listing keywords and screenshots", "expect": ["app-store-optimization", "screenshots"], "by": "grok-bot-2026-11-28"}
+{"id": "in-093", "type": "installed", "prompt": "write the app store release notes from the git log", "expect": ["app-store-changelog"], "by": "grok-bot-2026-11-28"}
+{"id": "in-094", "type": "installed", "prompt": "write a linkedin post about our funding round", "expect": ["linkedin-post-writer", "social-content", "content-creator"], "by": "grok-bot-2026-11-28"}
+{"id": "in-095", "type": "installed", "prompt": "optimize my linkedin profile headline and about section", "expect": ["linkedin-profile-optimizer"], "by": "grok-bot-2026-11-28"}
+{"id": "in-096", "type": "installed", "prompt": "schedule this week's social posts across x and linkedin with postiz", "expect": ["postiz", "social-orchestrator", "social-content"], "by": "grok-bot-2026-11-28"}
+{"id": "in-097", "type": "installed", "prompt": "automate posting reels to instagram", "expect": ["instagram-automation", "instagram"], "by": "grok-bot-2026-11-28"}
+{"id": "in-098", "type": "installed", "prompt": "plan a youtube channel automation workflow for shorts", "expect": ["youtube-automation"], "by": "grok-bot-2026-11-28"}
+{"id": "in-099", "type": "installed", "prompt": "estimate TAM SAM SOM for a dental scheduling SaaS", "expect": ["market-sizing-analysis", "startup-business-analyst-market-opportunity"], "by": "grok-bot-2026-11-28"}
+{"id": "in-100", "type": "installed", "prompt": "write a business case for building vs buying our CRM", "expect": ["startup-business-analyst-business-case", "business-analyst"], "by": "grok-bot-2026-11-28"}
+{"id": "in-101", "type": "installed", "prompt": "map our competitors and their positioning", "expect": ["competitive-landscape"], "by": "grok-bot-2026-11-28"}
+{"id": "in-102", "type": "installed", "prompt": "write a PRD for the team inbox feature", "expect": ["product-manager-toolkit", "product-manager", "ai-product"], "by": "grok-bot-2026-11-28"}
+{"id": "in-103", "type": "installed", "prompt": "plan customer interviews using jobs to be done", "expect": ["jobs-to-be-done-analyst"], "by": "grok-bot-2026-11-28"}
+{"id": "in-104", "type": "installed", "prompt": "build a remotion video that animates our changelog", "expect": ["remotion", "remotion-create", "remotion-best-practices"], "by": "grok-bot-2026-11-28"}
+{"id": "in-105", "type": "installed", "prompt": "render the remotion composition to mp4 with captions", "expect": ["remotion-render", "remotion-captions", "remotion"], "by": "grok-bot-2026-11-28"}
+{"id": "in-106", "type": "installed", "prompt": "create excel-ready financial model for the seed round", "expect": ["startup-business-analyst-business-case"], "by": "grok-bot-2026-11-28"}
+{"id": "in-107", "type": "installed", "prompt": "design a viral quiz generator for the marketing site", "expect": ["viral-generator-builder"], "by": "grok-bot-2026-11-28"}
+{"id": "no-001", "type": "none", "prompt": "what does this function do?", "expect": [], "by": "grok-bot-2026-11-28"}
+{"id": "no-002", "type": "none", "prompt": "thanks, that worked", "expect": [], "by": "grok-bot-2026-11-28"}
+{"id": "no-003", "type": "none", "prompt": "how does BM25 differ from TF-IDF?", "expect": [], "by": "grok-bot-2026-11-28"}
+{"id": "no-004", "type": "none", "prompt": "explain the difference between map and flatMap", "expect": [], "by": "grok-bot-2026-11-28"}
+{"id": "no-005", "type": "none", "prompt": "ok", "expect": [], "by": "grok-bot-2026-11-28"}
+{"id": "no-006", "type": "none", "prompt": "why did you pick that approach?", "expect": [], "by": "grok-bot-2026-11-28"}
+{"id": "no-007", "type": "none", "prompt": "can you remind me what we decided yesterday?", "expect": [], "by": "grok-bot-2026-11-28"}
+{"id": "no-008", "type": "none", "prompt": "what time is it in Tokyo?", "expect": [], "by": "grok-bot-2026-11-28"}
+{"id": "no-009", "type": "none", "prompt": "is this the right file?", "expect": [], "by": "grok-bot-2026-11-28"}
+{"id": "no-010", "type": "none", "prompt": "lol nice", "expect": [], "by": "grok-bot-2026-11-28"}
+{"id": "no-011", "type": "none", "prompt": "what do you think about rust vs go for CLIs?", "expect": [], "by": "grok-bot-2026-11-28"}
+{"id": "no-012", "type": "none", "prompt": "sounds good, go ahead", "expect": [], "by": "grok-bot-2026-11-28"}
+{"id": "no-013", "type": "none", "prompt": "tell me about the history of unix", "expect": [], "by": "grok-bot-2026-11-28"}
+{"id": "no-014", "type": "none", "prompt": "which one is faster?", "expect": [], "by": "grok-bot-2026-11-28"}
+{"id": "no-015", "type": "none", "prompt": "hmm let me think", "expect": [], "by": "grok-bot-2026-11-28"}
+{"id": "no-016", "type": "none", "prompt": "what's in the README?", "expect": [], "by": "grok-bot-2026-11-28"}
+{"id": "ex-001", "type": "external", "prompt": "write a helm chart for our postgres deployment with backups", "expect": [], "expect_external": "helm|kubernetes|k8s", "by": "grok-bot-2026-11-28"}
+{"id": "ex-002", "type": "external", "prompt": "write terraform modules for an EKS cluster with managed node groups", "expect": [], "expect_external": "terraform|eks|aws|iac", "by": "grok-bot-2026-11-28"}
+{"id": "ex-003", "type": "external", "prompt": "audit this solidity smart contract for reentrancy bugs", "expect": [], "expect_external": "solidity|smart.?contract|web3|audit|security", "by": "grok-bot-2026-11-28"}
+{"id": "ex-004", "type": "external", "prompt": "build a unity game prototype with a player controller", "expect": [], "expect_external": "unity|game", "by": "grok-bot-2026-11-28"}
+{"id": "ex-005", "type": "external", "prompt": "write a flutter widget for an animated bottom sheet", "expect": [], "expect_external": "flutter|dart", "by": "grok-bot-2026-11-28"}
+{"id": "ex-006", "type": "external", "prompt": "write salesforce apex triggers for lead assignment", "expect": [], "expect_external": "salesforce|apex", "by": "grok-bot-2026-11-28"}
+{"id": "ex-007", "type": "external", "prompt": "set up kubernetes horizontal pod autoscaling for the api", "expect": [], "expect_external": "kubernetes|k8s|helm|autoscal", "by": "grok-bot-2026-11-28"}
+{"id": "ex-008", "type": "external", "prompt": "write an ansible playbook to harden ubuntu servers", "expect": [], "expect_external": "ansible|harden|linux|server", "by": "grok-bot-2026-11-28"}
+{"id": "ex-009", "type": "external", "prompt": "build an arduino sketch that reads a temperature sensor", "expect": [], "expect_external": "arduino|embedded|iot|esp32", "by": "grok-bot-2026-11-28"}
+{"id": "ex-010", "type": "external", "prompt": "write a rust axum web server with sqlx", "expect": [], "expect_external": "rust|axum", "by": "grok-bot-2026-11-28"}
+{"id": "ex-011", "type": "external", "prompt": "write a godot gdscript enemy ai", "expect": [], "expect_external": "godot|game", "by": "grok-bot-2026-11-28"}
+{"id": "ex-012", "type": "external", "prompt": "create a shopify theme section for product bundles", "expect": [], "expect_external": "shopify|liquid", "by": "grok-bot-2026-11-28"}
+{"id": "ex-013", "type": "external", "prompt": "set up dbt models and tests for our snowflake warehouse", "expect": [], "expect_external": "dbt|snowflake|data", "by": "grok-bot-2026-11-28"}
+{"id": "ex-014", "type": "external", "prompt": "write a kafka consumer with exactly-once semantics", "expect": [], "expect_external": "kafka|stream", "by": "grok-bot-2026-11-28"}
+{"id": "ex-015", "type": "external", "prompt": "analyze this pcap file for suspicious traffic", "expect": [], "expect_external": "pcap|wireshark|network|forensic|security", "by": "grok-bot-2026-11-28"}
+{"id": "ex-016", "type": "external", "prompt": "build a chrome extension that blocks distracting sites", "expect": [], "expect_external": "chrome|extension|browser", "by": "grok-bot-2026-11-28"}
