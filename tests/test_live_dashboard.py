@@ -176,6 +176,83 @@ def test_html_escapes_skill_names(tmp_path: Path) -> None:
     assert "\\u003c/script\\u003e" in html
 
 
+def _append(path: Path, rows: list[dict]) -> None:
+    with path.open("a") as f:
+        f.write("".join(json.dumps(r) + "\n" for r in rows))
+
+
+def _read_events(resp, want: int, timeout: float = 8.0) -> list[dict]:
+    """Read `data:` events from an open SSE response until `want` live ones arrived."""
+    out, deadline = [], time.time() + timeout
+    while len([e for e in out if not e.get("replay")]) < want and time.time() < deadline:
+        line = resp.readline()
+        if not line:
+            break
+        if line.startswith(b"data: "):
+            out.append(json.loads(line[6:]))
+    return out
+
+
+def test_stream_emits_appended_lines(tmp_path: Path) -> None:
+    now = time.time()
+    p = _fixture(tmp_path, now)
+    srv = ld.make_server(0, 7, paths=p, audit=False)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        port = srv.server_address[1]
+        resp = urllib.request.urlopen(f"http://127.0.0.1:{port}/api/stream", timeout=10)
+        assert resp.headers["Content-Type"].startswith("text/event-stream")
+        assert resp.readline().startswith(b"retry:")          # connected: the tail is armed
+        _append(p.outcomes, [{"ts": now, "type": "turn", "session_id": "s", "prompt_id": "p9"}])
+        _append(p.jev_log, [{"timestamp": now + .1, "operation": "choose", "cache_hit": False,
+                             "provider_attempted": True, "elapsed_ms": 412, "confidence": 0.91,
+                             "failure": "", "prompt_id": "p9",
+                             "input": {"request": {"sha256": SECRET_WORD, "chars": 10}}}])
+        _append(p.outcomes, [{"ts": now + .2, "type": "shown", "session_id": "s", "prompt_id": "p9",
+                              "card": ["alpha-skill"], "shortlist": [], "source": "jev", "chars": 9}])
+        _append(p.router_log, [{"ts": _iso(now + 3), "type": "prompt", "route": "alpha-skill",
+                                "tokens": [SECRET_WORD]},
+                               {"ts": _iso(now + 4), "type": "invoke", "skill": "alpha-skill",
+                                "tokens": [SECRET_WORD]}])
+        _append(p.outcomes, [{"ts": now + 6, "type": "signal", "kind": "tests_green", "prompt_id": "p9"}])
+        events = _read_events(resp, 6)
+        resp.close()
+        live = [e for e in events if not e.get("replay")]
+        assert [e["stage"] for e in live] == ["prompt_in", "jev_read", "decision", "decision", "loaded", "outcome"]
+        assert live[3]["mode"] == "router" and live[3]["skills"] == ["alpha-skill"]
+        jr, dec = live[1], live[2]
+        assert jr["ms"] == 412 and jr["jev_conf"] == 0.91 and jr["mode"] == "jev"
+        assert dec["kind"] == "route" and dec["skills"] == ["alpha-skill"]
+        assert live[5]["kind"] == "tests_green"
+        assert set(live[0]) == {"ts", "stage", "kind", "skills", "jev_conf", "ms", "mode"}
+        assert any(e.get("replay") for e in events)            # the last run is replayed on connect
+        blob = json.dumps(events)
+        assert SECRET_WORD not in blob and "tokens" not in blob and "sha256" not in blob
+    finally:
+        srv.shutdown()
+        srv.server_close()
+        srv.state.stop.set()
+
+
+def test_log_tail_reads_only_new_bytes(tmp_path: Path) -> None:
+    f = tmp_path / "x.jsonl"
+    f.write_text(json.dumps({"type": "turn", "ts": 1}) + "\n")
+    t = ld.LogTail(f, "outcomes")
+    assert t.poll() == []                                      # starts at the end
+    with f.open("a") as h:
+        h.write('{"type": "turn", "ts": 2}\n{"type": "tu')     # second line not finished yet
+    assert [r["ts"] for r in t.poll()] == [2]
+    with f.open("a") as h:
+        h.write('rn", "ts": 3}\n')
+    assert [r["ts"] for r in t.poll()] == [3]
+    f.write_text(json.dumps({"type": "turn", "ts": 4}) + "\n")   # truncated and rewritten
+    assert [r["ts"] for r in t.poll()] == [4]
+    assert ld.stream_event("outcomes", {"type": "signal", "kind": "correction", "ts": 5})["stage"] == "outcome"
+    assert ld.stream_event("router", {"type": "prompt", "ts": "x", "route": None})["kind"] == "silent"
+    assert ld.stream_event("router", {"type": "note", "ts": "x"}) is None
+    assert ld.stream_event("jev", {"operation": "overlap", "timestamp": 1}) is None
+
+
 def test_state_endpoint_json(tmp_path: Path) -> None:
     now = time.time()
     p = _fixture(tmp_path, now)
@@ -199,3 +276,184 @@ def test_state_endpoint_json(tmp_path: Path) -> None:
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+# ---- /api/usage: background usage meter, per-window cache, quota chip ------------------
+
+def _wait(pred, timeout: float = 5.0) -> bool:
+    end = time.time() + timeout
+    while time.time() < end:
+        if pred():
+            return True
+        time.sleep(0.02)
+    return False
+
+
+def test_usage_days_validation() -> None:
+    assert ld.parse_usage_days("days=1") == 1
+    assert ld.parse_usage_days("days=7") == 7
+    assert ld.parse_usage_days("days=30") == 30
+    assert ld.parse_usage_days("") == 7            # missing: the default window
+    assert ld.parse_usage_days("other=1") == 7
+    for bad in ("days=2", "days=abc", "days=-7", "days=7&days=30", "days="):
+        assert ld.parse_usage_days(bad) is None, bad
+
+
+def test_usage_cache_computes_in_background_once() -> None:
+    gate, calls = threading.Event(), []
+
+    def builder(days: int) -> dict:
+        calls.append(days)
+        gate.wait(5)
+        return {"window_days": days, "turns": 3}
+
+    c = ld.UsageCache(builder)
+    assert c.get(7) == {"status": "computing", "days": 7}   # returns at once, never waits
+    assert c.get(7)["status"] == "computing"
+    gate.set()
+    assert _wait(lambda: c.get(7)["status"] == "ready")
+    r = c.get(7)
+    assert r["usage"] == {"window_days": 7, "turns": 3}
+    assert r["refreshing"] is False and r["age_s"] >= 0 and r["computed_at"] > 0
+    assert calls == [7]                                       # one compute per window
+
+
+def test_usage_cache_serves_stale_while_refreshing() -> None:
+    clock = [1000.0]
+    gate = threading.Event()
+    n = [0]
+
+    def builder(days: int) -> dict:
+        n[0] += 1
+        if n[0] > 1:
+            gate.wait(5)
+        return {"n": n[0]}
+
+    c = ld.UsageCache(builder, ttl=600, clock=lambda: clock[0])
+    c.get(30)
+    assert _wait(lambda: c.get(30)["status"] == "ready")
+    clock[0] += 601                                           # past the TTL
+    r = c.get(30)
+    assert r["status"] == "ready" and r["usage"] == {"n": 1} and r["refreshing"] is True
+    gate.set()
+    assert _wait(lambda: c.get(30)["usage"] == {"n": 2})
+
+
+def test_usage_cache_reports_errors_and_retries() -> None:
+    clock = [0.0]
+    fail = [True]
+
+    def builder(days: int) -> dict:
+        if fail[0]:
+            raise OSError("disk")
+        return {"ok": True}
+
+    c = ld.UsageCache(builder, retry=30, clock=lambda: clock[0])
+    c.get(1)
+    assert _wait(lambda: c.get(1)["status"] == "error")
+    assert c.get(1) == {"status": "error", "days": 1, "error": "OSError"}   # type only, no message
+    fail[0] = False
+    assert c.get(1)["status"] == "error"                      # inside the retry wait
+    clock[0] += 31
+    assert c.get(1)["status"] == "computing"
+    assert _wait(lambda: c.get(1)["status"] == "ready")
+
+
+def test_quota_reader(tmp_path: Path) -> None:
+    q = tmp_path / "quota.json"
+    assert ld.read_quota(q, now=100.0) is None                # missing
+    q.write_text("{not json")
+    assert ld.read_quota(q, now=100.0) is None                # malformed
+    q.write_text(json.dumps({"ts": 90.0, "model_id": "claude-sonnet-5-5", "model": "Sonnet 5.5",
+                             "five_hour": 42.04, "seven_day": 180, "session_id": "secret-session"}))
+    r = ld.read_quota(q, now=100.0)
+    assert r == {"five_hour": 42.0, "seven_day": 100.0, "model": "Sonnet 5.5", "age_s": 10.0, "stale": False}
+    assert "secret-session" not in json.dumps(r)
+    r = ld.read_quota(q, now=90.0 + 7 * 86400)
+    assert r["stale"] is True and r["age_s"] == 7 * 86400
+    q.write_text(json.dumps({"ts": 90.0, "model": "Sonnet 5.5", "five_hour": None, "seven_day": None}))
+    r = ld.read_quota(q, now=100.0)
+    assert r["five_hour"] is None and r["seven_day"] is None and r["model"] == "Sonnet 5.5"
+
+
+def test_usage_endpoint(tmp_path: Path) -> None:
+    now = time.time()
+    p = _fixture(tmp_path, now)
+    p = ld.Paths(**{**p.__dict__, "quota": tmp_path / "quota.json", "projects": tmp_path / "projects"})
+    p.quota.write_text(json.dumps({"ts": now, "model": "Opus 5.5", "five_hour": 12.5, "seven_day": 3.0}))
+    gate = threading.Event()
+
+    def builder(days: int) -> dict:
+        gate.wait(10)
+        return {"window_days": days, "turns": 0}
+
+    srv = ld.make_server(0, 7, paths=p, audit=False, usage_builder=builder)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+
+    def get(path: str) -> dict:
+        with urllib.request.urlopen(base + path, timeout=5) as r:
+            assert r.headers["Content-Type"].startswith("application/json")
+            return json.loads(r.read())
+
+    try:
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(base + "/api/usage?days=2", timeout=5)
+        assert e.value.code == 400
+        assert json.loads(e.value.read())["status"] == "error"
+        r = get("/api/usage?days=7")
+        assert r["status"] == "computing" and r["days"] == 7
+        assert r["quota"]["five_hour"] == 12.5
+        t0 = time.time()
+        assert get("/api/state")["jev"]["decisions"] == 5     # state is served while usage computes
+        assert time.time() - t0 < 2
+        gate.set()
+        assert _wait(lambda: get("/api/usage?days=7")["status"] == "ready")
+        assert get("/api/usage?days=7")["usage"]["window_days"] == 7
+        req = urllib.request.Request(base + "/api/usage?days=7", headers={"Host": "evil.example"})
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(req, timeout=5)
+        assert e.value.code == 403
+    finally:
+        gate.set()
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_paths_default_usage_sources() -> None:
+    p = ld.Paths()
+    assert p.projects.name == "projects" and p.quota.name == "quota.json"
+
+
+def test_page_has_usage_view_and_keeps_every_panel() -> None:
+    html = ld.HTML
+    for sid in ("todo", "jev", "sphere", "engine", "outcomes", "events",
+                "routing", "listing", "audit", "top", "ignored"):
+        assert f'id="{sid}"' in html, sid
+    assert 'id="usage-view"' in html and "/api/usage?days=" in html
+    assert "a weight, not a bill" in html
+
+
+def test_page_renders_replay_evidence_in_advice_cards() -> None:
+    html = ld.HTML
+    # rendering hooks introduced for the blind replay test
+    assert "function replayRow(" in html and "function replayBanner(" in html
+    assert "us-replay" in html and "us-rseg" in html
+    assert "u.replay" in html and "a.replay" in html and "a.source" in html
+    # plain-language explanation, min_n meter, verdict wording
+    assert "judged blind" in html and "replay only" in html
+    assert "min_n" in html and "per task" in html
+    # older API without u.replay must stay safe
+    assert "u.replay &&" in html
+
+
+def test_replay_addition_keeps_every_existing_panel_and_id() -> None:
+    html = ld.HTML
+    for sid in ("todo", "jev", "sphere", "engine", "outcomes", "events",
+                "routing", "listing", "audit", "top", "ignored",
+                "usage-view", "us-advice", "us-ad-tag", "us-ad-body",
+                "us-classes", "us-daily", "us-quota"):
+        assert f'id="{sid}"' in html, sid
+    assert "a weight, not a bill" in html
+    assert "gathering evidence" in html and "one model seen" in html
+    assert "A reading, not a switch" in html

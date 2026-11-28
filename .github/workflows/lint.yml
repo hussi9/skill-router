@@ -13,7 +13,7 @@ jobs:
 
       - name: Validate SKILL.md frontmatter
         run: |
-          for f in SKILL.md SKILL.personal.md codex-skill/skill-router/SKILL.md; do
+          for f in SKILL.md skills/skill-router/SKILL.md codex-skill/skill-router/SKILL.md; do
             echo "Checking $f"
             head -1 "$f" | grep -q '^---$' || { echo "::error file=$f::missing opening frontmatter ---"; exit 1; }
             head -10 "$f" | grep -q '^name:' || { echo "::error file=$f::missing 'name:' in frontmatter"; exit 1; }
@@ -46,11 +46,9 @@ jobs:
 
       - name: Check Claude + Codex flavors both have core sections
         run: |
-          grep -q "DISPATCH PROTOCOL" SKILL.md || { echo "::error::SKILL.md missing DISPATCH PROTOCOL"; exit 1; }
-          grep -qi "named chain" SKILL.md || { echo "::error::SKILL.md missing Named Chain"; exit 1; }
+          grep -q "^## How discovery works" skills/skill-router/SKILL.md || { echo "::error::plugin SKILL.md missing How discovery works"; exit 1; }
           grep -qiE "Named Chains|named-chain" codex-skill/skill-router/SKILL.md || { echo "::error::Codex flavor missing Named Chains"; exit 1; }
           grep -qiE "Dispatch Protocol|per-step model" codex-skill/skill-router/SKILL.md || { echo "::error::Codex flavor missing Dispatch Protocol"; exit 1; }
 
-      - name: Run router unit tests
-        run: python3 -m unittest discover tests -v
+      # Unit tests, calibration and the routing eval run in eval.yml (pytest).
 

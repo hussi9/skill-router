@@ -367,7 +367,13 @@ def main(argv: list[str]) -> int:
     ap_d = sub.add_parser("dashboard", help="live local dashboard at http://127.0.0.1:PORT (Ctrl-C stops it)")
     ap_d.add_argument("--port", type=int, default=8790)
     ap_d.add_argument("--days", type=int, default=7)
+    ap_u = sub.add_parser("usage", help="usage meter: API-equivalent cost by model and task, model advice")
+    ap_u.add_argument("--days", type=int, default=7)
+    ap_u.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
+    if args.cmd == "usage":
+        import usage_meter
+        return usage_meter.main(["--days", str(max(1, args.days))] + (["--json"] if args.json else []))
     if args.cmd == "dashboard":
         import live_dashboard
         return live_dashboard.serve(args.port, max(1, args.days))

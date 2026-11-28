@@ -56,7 +56,10 @@ HOME = Path.home()
 CATALOG = HOME / ".claude" / "skill_router_catalog.json"
 OUTPUT = HOME / ".claude" / "skill_index.json"
 CACHE_DIR = HOME / ".claude" / "skill_router_cache" / "enrich"
-PERSONAL = HOME / ".claude" / "skills" / "skill-router" / "SKILL.personal.md"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import paths as _paths  # noqa: E402
+
+PERSONAL = _paths.personal_file()
 # Claude Code keys per-project memory by the project path with "/" and "." turned into "-".
 # The router's memory index is the one for the home directory; override for another project.
 MEMORY_INDEX = Path(os.environ.get("SKILL_ROUTER_MEMORY_INDEX") or
@@ -74,7 +77,7 @@ PROCESS_NAMES = frozenset({
 DESIGN_RE = re.compile(
     r"\b(design|ui|ux|typography|layout|animation|motion|visual|aesthetic|theme|palette)\b",
     re.IGNORECASE)
-META_NAMES = frozenset({"skill-router", "skill-creator", "superpowers:writing-skills",
+META_NAMES = frozenset({"skill-router", "skill-router:skill-router", "skill-creator", "superpowers:writing-skills",
                         "superpowers:using-superpowers", "context-mode:context-mode"})
 
 USE_WHEN_RE = re.compile(

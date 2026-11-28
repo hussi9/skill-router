@@ -1,5 +1,123 @@
 # Changelog
 
+## v2.4.0 — 2026-11-28
+
+### Eval suite and eval-driven fixes
+
+- `scripts/eval/run_eval.py`: one command, markdown + JSON scorecard. Drives the real hook in a
+  throwaway HOME over 139 labelled public prompts (labelled by an AI agent; not yet human-reviewed),
+  with and without layer 1; measures routing and ranker top-1/top-3, silence on chat, external
+  suggestion usefulness / false rate / precision, hook latency and listing characters. `--live`
+  uses a read-only copy of your setup; `--mine N` adds transcript prompts. Runs in CI
+  (`.github/workflows/eval.yml`) with gates.
+- Public fixture, before → after: routing top-1 43.0 → 55.1 %, top-3 46.7 → 59.8 %, silent on
+  installed-fit prompts 34.6 → 15.0 %, false "Consider installing" 12.1 → 3.7 %, suggestion
+  precision 37.5 → 57.1 %, useful suggestions 56.2 → 50.0 % (one fewer), p95 latency 90 ms both.
+- Path detection: everyday work verbs with an object (use, plan, summarize, transcribe, pick, …)
+  and requests in a later clause count as work. A bare go-ahead is SKIP.
+- External suggestions: installed skills compete with their enriched triggers; an outside skill
+  needs the 2× margin whenever an installed skill has distinctive evidence.
+- `listing_plan.py` counts the names of collapsed skills (it under-reported by ~6k chars) and
+  keeps the plan within budget.
+- `replay_test` drops `GIT_CONFIG_COUNT/KEY_n/VALUE_n` as a set (the tampered-.git test failed
+  on machines that export them).
+- Plugin icon; `lint.yml` no longer checks files and headings removed in v2.0.
+
+
+### Claude Code plugin
+
+- The session-start "Fits your recent work, not installed" line is now opt-in (`SKILL_ROUTER_SESSION_ONLINE=1`); it matched on generic words. Per-prompt external discovery replaces it. `doctor` finds `task_brief` in plugin hooks.
+- The repo is now a Claude Code plugin and its own marketplace: `.claude-plugin/plugin.json`,
+  `.claude-plugin/marketplace.json` (plugin `skill-router`, source `./`), the skill at
+  `skills/skill-router/SKILL.md`, and every hook in `hooks/hooks.json` via `${CLAUDE_PLUGIN_ROOT}`.
+  Install: `claude plugin marketplace add hussi9/skill-router && claude plugin install skill-router@skill-router`.
+  `claude plugin validate .` passes.
+- The root `SKILL.md` is generated for legacy symlink installs (`scripts/sync_skill_md.py`, checked by tests).
+- `scripts/paths.py`: code is found from its own location; `SKILL.personal.md` resolves from
+  `$SKILL_ROUTER_PERSONAL_FILE`, `~/.claude/skill-router/`, the copy beside the code, then the legacy
+  path. State stays in `~/.claude/skill_router_*` (not the plugin cache, not `CLAUDE_PLUGIN_DATA`,
+  which uninstall deletes).
+- `install_hooks.py` refuses to add settings.json hooks while the plugin is enabled (`--remove` still
+  works) and now recognises `task_brief.py`/`startup_maintenance.py` hooks as its own. `doctor.py`
+  reads plugin hooks, and fails `hooks wired once (plugin)` when legacy copies remain.
+- The router's own skill is excluded under its plugin name `skill-router:skill-router` too.
+- `startup_maintenance.py` / `catalog_store.py` (change-aware catalog + index rebuild) brought in from
+  the live install; two project-overlay tests skipped until `build_index.build(catalog=...)` lands.
+- SessionStart now runs the heavy refresh chain once at startup, async, instead of on every
+  resume/clear/compact; `build_catalog.py` is no longer run twice.
+
+### Discovery, layer 1: your usage ranks your skills
+
+- `scripts/preference.py`: usage store `~/.claude/skill_router_usage.json` from the router log,
+  `skill_usage.log` and an incremental transcript backfill (Skill `tool_use` only), deduped, bare names
+  mapped to installed plugin names. Score = recency-weighted frequency × outcome success; pins,
+  demotions and boosts in `~/.claude/skill_router_prefs.json`.
+- `index_match.rank` applies it as a bounded tie-break (±8 % max), so it reorders near-ties and the
+  shortlist but never beats a clearly better match. Off with `SKILL_ROUTER_NO_PREFER=1`.
+
+### Discovery, layer 2: skills you do not have
+
+- `scripts/external_discovery.py`: offline BM25 index over uninstalled catalog entries, sharing df
+  with installed skills; refreshed in the background (catalogs weekly, skills.sh now refreshed
+  automatically). Suggests at most two skills, with source URL and install command, only for work
+  prompts with no confident installed domain skill and only when the candidate clearly out-scores
+  the best installed one; never repeats within a session; never installs. `SKILL_ROUTER_EXTERNAL=0`
+  turns it off. Replaces the token-overlap path, which fired on discussion turns and repeated the same
+  generic suggestions, and was suppressed exactly when a shortlist showed coverage was weakest.
+- `scripts/skill_safety.py`: order-independent folder fingerprints, multi-agent skill roots and risk
+  heuristics adapted from surenode-ai/skill-discovery (Apache-2.0; see `third_party/skill-discovery/`).
+  Risky candidates are never suggested. `build_catalog.py` marks content-identical entries with
+  `duplicate_of`.
+- `scripts/listing_plan.py`: a `skillOverrides` plan that keeps the router and your most-used skills
+  described and collapses the rest to `name-only`, to fit Claude Code's skill-listing budget.
+
+## v2.3.0 — 2026-11-21
+
+### Blind model replay test
+
+- **`scripts/replay_test.py pick | run | rejudge`**: replays the owner's own past tasks on two setups,
+  A = Sonnet + Opus advisor (the default) and B = Opus, in throwaway clones at the commit the
+  session was on (`claude -p --restricted`: file tools only, no shell, web, MCP, hooks or saved
+  session), verifies each model from the output, records cost from `modelUsage`, and judges each
+  pair blind: run status, then offline tests under a seatbelt sandbox, then a pairwise judge in both
+  label orders (only consistent verdicts count). Only prompts the owner typed, in a git repo, with no
+  outside side effects (screened on prompt words and on the original turn's tools). See
+  `docs/replay-test.md`.
+- **Advice**: `usage_meter` reads `~/.claude/skill_router_replay.jsonl`; at 10 judged tasks per class,
+  replay decides the advice (the cheaper setup if A is not worse in 80%, else Opus). Below that,
+  advice is unchanged. New fields `replay`, `advice[cls].replay`, `advice[cls].source`; nothing removed.
+- **Dashboard**: advice cards show replay progress, verdict counts and cost per task; a banner shows
+  the replay totals. All existing panels and API fields unchanged.
+- **Privacy**: result rows are whitelisted ids, classes, models, costs and verdicts; prompts, replies
+  and diffs stay in a private 0700 folder; `hygiene.py --replay-dir` (in `check.sh`) blocks replayed
+  prompts from commits.
+- **Pilot** (6 tasks, re-run after a first run whose edits were all refused): Opus better 4,
+  uncertain 2, Sonnet better or tie 0; A cost $2.56 vs B $4.92. A made no advisor calls; the
+  Haiku judge was inconsistent on 2 pairs. No advice changed.
+
+## v2.2.0 — 2026-11-21
+
+### Usage meter and model advice
+
+- **`cli.py usage [--days N] [--json]`** (`scripts/usage_meter.py`): reads Claude Code transcripts and
+  prices every assistant message at published API rates (API-equivalent dollars, a weight, not a bill).
+  Reports cost by model, advisor share, cost and ok rate per task class (Jev work tier or router path),
+  and sub-agent cost by agent type. Messages are counted once per `message.id`; advisor iterations are
+  priced at the advisor's model.
+- **Model advice**: per class, the cheapest model whose ok rate is within 5 points of the best, with at
+  least 30 turns per compared model; otherwise none. Only interactive owner prompts count; broad classes
+  never get advice. `learn.py` stores the 30-day summary under `models` (`SKILL_ROUTER_NO_METER=1` skips).
+- **Measured** (owner history, 2026-11-21): 7 days = 2,896 turns, about $3,611 API-equivalent (main $2,653,
+  sub-agents $959, automated SDK runs $882). No task class had enough comparable evidence for advice yet.
+  See `docs/usage-meter.md`.
+- Advisory only: no model is changed. 22 new tests.
+- **Live dashboard `usage · models` view** (header switch or `/#usage`): 1/7/30-day toggle, cost by model,
+  main / sub-agent / automated / advisor split, plan-limit chip from the status line snapshot, expandable
+  task-class rows with per-model n / ok rate / $ per turn, advice cards with progress toward the evidence bar,
+  a daily chart and the costliest sessions and sub-agents. `GET /api/usage?days=1|7|30` computes in a
+  background thread with a 10-minute cache and never holds up `/api/state`. All existing panels and
+  `/api/state` fields are unchanged. 16 more tests.
+
 ## v2.1.0 (public) — 2026-11-02
 
 ### Wave 3: MCP server

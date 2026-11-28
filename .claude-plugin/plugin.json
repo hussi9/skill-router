@@ -1,0 +1,37 @@
+{
+  "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
+  "name": "skill-router",
+  "displayName": "Skill Router",
+  "version": "2.4.0",
+  "description": "Routes every prompt to the right installed skill before the first action: a route card from hooks, tiered enforcement, sub-agent briefs, usage-aware ranking of the skills you actually use, and offline-first suggestions of uninstalled skills when nothing you have fits.",
+  "icon": ".claude-plugin/icon.png",
+  "author": {
+    "name": "hussi9",
+    "url": "https://github.com/hussi9"
+  },
+  "homepage": "https://github.com/hussi9/skill-router",
+  "repository": "https://github.com/hussi9/skill-router",
+  "license": "MIT",
+  "keywords": [
+    "skills",
+    "routing",
+    "skill-discovery",
+    "hooks",
+    "claude-code",
+    "productivity",
+    "agents"
+  ],
+  "network": {
+    "hosts": [
+      "skills.sh",
+      "www.skills.sh",
+      "raw.githubusercontent.com",
+      "api.github.com",
+      "github.com",
+      "generativelanguage.googleapis.com",
+      "api.typesafe.ai",
+      "api.moonshot.ai",
+      "api.anthropic.com"
+    ]
+  }
+}

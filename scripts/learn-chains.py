@@ -22,7 +22,11 @@ from pathlib import Path
 
 HOME = Path.home()
 LOG = HOME / ".claude" / "skill_router_log.jsonl"
-PERSONAL = HOME / ".claude" / "skills" / "skill-router" / "SKILL.personal.md"
+import sys  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import paths as _paths  # noqa: E402
+
+PERSONAL = _paths.personal_file()
 
 
 def parse_log(path: Path, since: float) -> list[dict]:

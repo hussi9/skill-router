@@ -4,14 +4,22 @@ live_dashboard.py — a local, live "mission-control" page for skill-router and 
 
     python3 scripts/cli.py dashboard [--port 8790] [--days 7]
 
-Serves one self-contained HTML page (inline CSS/JS, no CDN, no fonts) and
-GET /api/state, a JSON aggregate of the logs the installed skill already writes:
+Serves one self-contained HTML page (inline CSS/JS, no CDN, no fonts),
+GET /api/stream, a server-sent-events feed of each routing stage as the hook logs it
+(see "stream" below), and GET /api/state, a JSON aggregate of the logs the installed
+skill already writes:
 
     ~/.claude/skill_router_log.jsonl                     routes, loads (keyword lists ignored)
     ~/.claude/skill_router_cache/jev-decisions.jsonl     Jev confidence, latency, cache hits
     ~/.claude/skill_router_outcomes.jsonl                shown / loaded / tests / held out
     ~/.claude/skill_router_cache/listing/*.json          measured /context listing
     ~/.claude/skill_router_cache/visibility-summary.json visibility plans
+
+GET /api/usage?days=1|7|30 returns the usage meter (scripts/usage_meter.py: API-equivalent
+cost by model, task class and session, plus model advice) and the statusline's plan-limit
+snapshot (skill_router_cache/quota.json). A scan takes 10-30 s, so it runs in a background
+thread, is cached per window for 10 minutes and answers {"status": "computing"} until ready;
+it never holds up /api/state or the stream.
 
 Read-only. Binds 127.0.0.1 and rejects requests whose Host header is not local
 (DNS rebinding). No prompt text leaves this module: only skill names, counts,
@@ -22,10 +30,12 @@ from __future__ import annotations
 
 import json
 import os
+import queue
 import statistics
 import sys
 import threading
 import time
+import urllib.parse
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -45,6 +55,11 @@ STATE_TTL_S = 3.0
 AUDIT_EVERY_S = 600.0
 LOAD_DEDUPE_S = 10.0
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
+USAGE_DAYS = (1, 7, 30)
+USAGE_DEFAULT_DAYS = 7
+USAGE_TTL_S = 600.0
+USAGE_RETRY_S = 30.0
+QUOTA_STALE_S = 15 * 60
 
 
 def _claude() -> Path:
@@ -60,6 +75,8 @@ class Paths:
     listing_dir: Path = field(default_factory=lambda: _claude() / "skill_router_cache" / "listing")
     visibility: Path = field(default_factory=lambda: _claude() / "skill_router_cache" / "visibility-summary.json")
     catalog: Path = field(default_factory=lambda: _claude() / "skill_router_catalog.json")
+    projects: Path = field(default_factory=lambda: _claude() / "projects")
+    quota: Path = field(default_factory=lambda: _claude() / "skill_router_cache" / "quota.json")
 
 
 # ---- readers -------------------------------------------------------------------
@@ -451,6 +468,291 @@ def run_audit() -> dict:
             "at": time.time()}
 
 
+# ---- stream --------------------------------------------------------------------
+#
+# GET /api/stream is a server-sent-events feed that replays the routing pipeline as
+# it happens. One background thread tails the three logs the hook appends to: it
+# stats each file every STREAM_POLL_S, reads only the bytes appended since the last
+# tick, and turns each new line into a compact stage event. No prompt text: events
+# are built from an allow-list of fields (skill names, confidence, latency, mode).
+#
+#   outcomes  turn              -> prompt_in
+#   jev log   choose decision   -> jev_read   (ms, jev_conf, mode jev|cache|failed)
+#   outcomes  shown             -> decision   (kind route|shortlist|silent|held_out)
+#   router    prompt            -> decision   (mode router; the page merges it with `shown`)
+#   router    invoke / outcomes signal loaded -> loaded
+#   outcomes  signal tests_green|tests_red|correction -> outcome
+
+STREAM_POLL_S = 0.5
+STREAM_REPLAY = 16          # recent events sent to a new client so the page can show the last run
+STREAM_SEED_BYTES = 65536   # read once at start-up, from each file's tail, to fill the replay
+STREAM_MAX_CLIENTS = 16
+STREAM_PING_S = 15.0
+OUTCOME_KINDS = ("tests_green", "tests_red", "correction")
+STAGE_ORDER = {"prompt_in": 0, "jev_read": 1, "decision": 2, "loaded": 3, "outcome": 4}
+
+
+def _stage_key(ev: dict) -> tuple:
+    """Router-log times are whole seconds: inside one second, order by pipeline stage."""
+    return (int(ev["ts"]), STAGE_ORDER.get(ev["stage"], 9), ev["ts"])
+
+
+def _ev(ts: Optional[float], stage: str, *, kind: Optional[str] = None, skills: Any = None,
+        jev_conf: Any = None, ms: Any = None, mode: Optional[str] = None) -> dict:
+    conf, lat = _num(jev_conf), _num(ms)
+    return {"ts": ts if ts is not None else time.time(), "stage": stage, "kind": kind,
+            "skills": _names(skills), "jev_conf": round(conf, 3) if conf is not None else None,
+            "ms": int(lat) if lat is not None else None, "mode": mode}
+
+
+def stream_event(source: str, row: dict) -> Optional[dict]:
+    """One appended log row -> one stage event (or None when the row is not a stage)."""
+    if source == "outcomes":
+        t, typ = _num(row.get("ts")), row.get("type")
+        if typ == "turn":
+            return _ev(t, "prompt_in")
+        if typ == "shown":
+            card, short = _names(row.get("card")), _names(row.get("shortlist"))
+            mode = row.get("source") if row.get("source") in ("jev", "keyless") else None
+            if row.get("held_out"):
+                return _ev(t, "decision", kind="held_out", mode=mode)
+            if card:
+                return _ev(t, "decision", kind="route", skills=card, mode=mode)
+            if short:
+                return _ev(t, "decision", kind="shortlist", skills=short, mode=mode)
+            return _ev(t, "decision", kind="silent", mode=mode)
+        if typ == "signal" and row.get("kind") == "loaded":
+            return _ev(t, "loaded", skills=[row.get("skill")])
+        if typ == "signal" and row.get("kind") in OUTCOME_KINDS:
+            return _ev(t, "outcome", kind=row["kind"])
+        return None
+    if source == "jev":
+        if row.get("operation") not in (None, "choose"):
+            return None
+        mode = "failed" if row.get("failure") else "cache" if row.get("cache_hit") else "jev"
+        return _ev(_num(row.get("timestamp")), "jev_read", jev_conf=row.get("confidence"),
+                   ms=row.get("elapsed_ms"), mode=mode)
+    if source == "router":
+        t = _iso_ts(row.get("ts"))
+        if row.get("type") == "invoke" and isinstance(row.get("skill"), str) and row["skill"]:
+            return _ev(t, "loaded", skills=[row["skill"]])
+        if row.get("type") == "prompt":   # the router's own verdict; the page merges it with `shown`
+            route = row.get("route")
+            if isinstance(route, str) and route:
+                return _ev(t, "decision", kind="route", skills=[route], mode="router")
+            return _ev(t, "decision", kind="silent", mode="router")
+    return None
+
+
+class LogTail:
+    """Follows one append-only JSONL file from its current end: reads only new bytes."""
+
+    def __init__(self, path: Path, source: str) -> None:
+        self.path, self.source = path, source
+        self.offset = self._size()
+        self.partial = b""
+
+    def _size(self) -> int:
+        try:
+            return self.path.stat().st_size
+        except OSError:
+            return 0
+
+    def seed(self, max_bytes: int = STREAM_SEED_BYTES) -> list[dict]:
+        """Rows from the last `max_bytes` before the start offset (read once, at start-up)."""
+        start = max(0, self.offset - max_bytes)
+        try:
+            with self.path.open("rb") as f:
+                f.seek(start)
+                chunk = f.read(self.offset - start)
+        except OSError:
+            return []
+        lines = chunk.split(b"\n")
+        if start:
+            lines = lines[1:]   # the first line is probably cut
+        return self._rows(lines)
+
+    def poll(self) -> list[dict]:
+        size = self._size()
+        if size < self.offset:          # truncated or replaced: start over from the top
+            self.offset, self.partial = 0, b""
+        if size == self.offset:
+            return []
+        try:
+            with self.path.open("rb") as f:
+                f.seek(self.offset)
+                chunk = f.read(size - self.offset)
+        except OSError:
+            return []
+        self.offset += len(chunk)
+        lines = (self.partial + chunk).split(b"\n")
+        self.partial = lines.pop()      # an unterminated last line waits for its newline
+        return self._rows(lines)
+
+    @staticmethod
+    def _rows(lines: list[bytes]) -> list[dict]:
+        out = []
+        for raw in lines:
+            raw = raw.strip()
+            if not raw:
+                continue
+            try:
+                row = json.loads(raw.decode("utf-8", errors="ignore"))
+            except ValueError:
+                continue
+            if isinstance(row, dict):
+                out.append(row)
+        return out
+
+
+class Stream:
+    """One tailing thread fanned out to every connected /api/stream client."""
+
+    def __init__(self, paths: Paths, stop: threading.Event) -> None:
+        self.tails = [LogTail(paths.outcomes, "outcomes"), LogTail(paths.jev_log, "jev"),
+                      LogTail(paths.router_log, "router")]
+        self.lock = threading.Lock()
+        self.clients: list[queue.Queue] = []
+        self.stop = stop
+        seeded = [ev for t in self.tails for ev in self._events(t, t.seed())]
+        seeded.sort(key=_stage_key)
+        self.recent: list[dict] = seeded[-STREAM_REPLAY:]
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    @staticmethod
+    def _events(tail: LogTail, rows: list[dict]) -> list[dict]:
+        return [ev for ev in (stream_event(tail.source, r) for r in rows) if ev]
+
+    def tick(self) -> list[dict]:
+        new = [ev for t in self.tails for ev in self._events(t, t.poll())]
+        new.sort(key=_stage_key)
+        if new:
+            with self.lock:
+                self.recent = (self.recent + new)[-STREAM_REPLAY:]
+                for q in self.clients:
+                    for ev in new:
+                        q.put(ev)
+        return new
+
+    def _loop(self) -> None:
+        while not self.stop.is_set():
+            try:
+                self.tick()
+            except Exception as e:  # noqa: BLE001 — a bad read must not kill the feed
+                print(f"dashboard: stream tick failed ({type(e).__name__})", file=sys.stderr)
+            self.stop.wait(STREAM_POLL_S)
+
+    def subscribe(self) -> Optional[queue.Queue]:
+        with self.lock:
+            if len(self.clients) >= STREAM_MAX_CLIENTS:
+                return None
+            q: queue.Queue = queue.Queue()
+            for ev in self.recent:
+                q.put({**ev, "replay": True})
+            self.clients.append(q)
+            return q
+
+    def unsubscribe(self, q: queue.Queue) -> None:
+        with self.lock:
+            if q in self.clients:
+                self.clients.remove(q)
+
+
+# ---- usage ---------------------------------------------------------------------
+#
+# GET /api/usage?days=1|7|30. The meter reads every transcript in the window (about 11 s
+# for 7 days, 30 s for 30), so one background thread per window computes it, results are
+# cached for USAGE_TTL_S, and after that the old result is served while a new one is
+# computed. Scans run one at a time. Nothing here touches _State.lock.
+
+def parse_usage_days(query: str, default: int = USAGE_DEFAULT_DAYS) -> Optional[int]:
+    """The `days` query value when it is one of USAGE_DAYS, the default when absent, else None."""
+    vals = urllib.parse.parse_qs(query or "", keep_blank_values=True).get("days")
+    if vals is None:
+        return default
+    if len(vals) != 1 or not vals[0].isdigit() or int(vals[0]) not in USAGE_DAYS:
+        return None
+    return int(vals[0])
+
+
+def read_quota(path: Path, now: float) -> Optional[dict]:
+    """The statusline's plan-limit snapshot: percent used per window, model, age. No session id."""
+    d = _json(path)
+    if not d:
+        return None
+
+    def pct(k: str) -> Optional[float]:
+        v = _num(d.get(k))
+        return round(max(0.0, min(100.0, v)), 1) if v is not None else None
+
+    model = d.get("model") or d.get("model_id")
+    ts = _num(d.get("ts"))
+    out = {"five_hour": pct("five_hour"), "seven_day": pct("seven_day"),
+           "model": model[:40] if isinstance(model, str) and model else None,
+           "age_s": max(0.0, now - ts) if ts else None}
+    if out["five_hour"] is None and out["seven_day"] is None and not out["model"]:
+        return None
+    out["stale"] = out["age_s"] is None or out["age_s"] > QUOTA_STALE_S
+    return out
+
+
+class UsageCache:
+    """Per-window usage results computed off the request thread, one scan at a time."""
+
+    def __init__(self, builder: Any, ttl: float = USAGE_TTL_S, retry: float = USAGE_RETRY_S,
+                 clock: Any = time.time) -> None:
+        self.builder, self.ttl, self.retry, self.clock = builder, ttl, retry, clock
+        self.lock = threading.Lock()
+        self.scan_lock = threading.Lock()
+        self.entries: dict[int, dict] = {}
+
+    def get(self, days: int) -> dict:
+        """Never blocks on a scan: ready (maybe refreshing), computing, or error."""
+        now = self.clock()
+        with self.lock:
+            e = self.entries.setdefault(days, {"data": None, "at": 0.0, "error": None,
+                                               "error_at": 0.0, "running": False})
+            fresh = e["data"] is not None and now - e["at"] < self.ttl
+            waiting = e["error"] is not None and now - e["error_at"] < self.retry
+            if not e["running"] and not fresh and not waiting:
+                e["running"] = True
+                threading.Thread(target=self._run, args=(days,), daemon=True).start()
+            if e["data"] is not None:
+                out = {"status": "ready", "days": days, "computed_at": e["at"],
+                       "age_s": max(0.0, now - e["at"]), "refreshing": e["running"],
+                       "usage": e["data"]}
+                if e["error"]:
+                    out["last_error"] = e["error"]
+                return out
+            if e["error"] is not None and not e["running"]:
+                return {"status": "error", "days": days, "error": e["error"]}
+            return {"status": "computing", "days": days}
+
+    def _run(self, days: int) -> None:
+        data, err = None, None
+        with self.scan_lock:
+            try:
+                data = self.builder(days)
+            except Exception as ex:  # noqa: BLE001 — a failed scan becomes an error state, never a hang
+                err = type(ex).__name__
+                print(f"dashboard: usage scan failed ({err})", file=sys.stderr)
+        with self.lock:
+            e = self.entries[days]
+            e["running"] = False
+            if err:
+                e["error"], e["error_at"] = err, self.clock()
+            else:
+                e["data"], e["at"], e["error"] = data, self.clock(), None
+
+
+def _usage_builder(paths: Paths) -> Any:
+    def build(days: int) -> dict:
+        import usage_meter
+        return usage_meter.build(days=days, projects=paths.projects,
+                                 router_log=paths.router_log, jev_log=paths.jev_log)
+    return build
+
+
 # ---- page ----------------------------------------------------------------------
 
 def _safe_json(obj: Any) -> str:
@@ -466,13 +768,15 @@ def page(state: dict) -> str:
 # ---- server --------------------------------------------------------------------
 
 class _State:
-    def __init__(self, paths: Paths, days: int, audit: bool) -> None:
+    def __init__(self, paths: Paths, days: int, audit: bool, usage_builder: Any = None) -> None:
         self.paths, self.days = paths, days
+        self.usage = UsageCache(usage_builder or _usage_builder(paths))
         self.lock = threading.Lock()
         self.cached: Optional[dict] = None
         self.cached_at = 0.0
         self.audit_state: Optional[dict] = None
         self.stop = threading.Event()
+        self.stream = Stream(paths, self.stop)
         if audit:
             threading.Thread(target=self._audit_loop, daemon=True).start()
 
@@ -520,19 +824,61 @@ class _Handler(BaseHTTPRequestHandler):
         path = self.path.split("?", 1)[0]
         if path == "/api/state":
             self._send(200, json.dumps(st.get()).encode(), "application/json")
+        elif path == "/api/stream":
+            self._stream(st.stream)
+        elif path == "/api/usage":
+            self._usage(st)
         elif path in ("/", "/index.html"):
             self._send(200, page(st.get()).encode(), "text/html; charset=utf-8")
         else:
             self._send(404, b"not found", "text/plain")
 
+    def _usage(self, st: "_State") -> None:
+        days = parse_usage_days(self.path.split("?", 1)[1] if "?" in self.path else "")
+        if days is None:
+            body = {"status": "error", "error": "days must be one of " + ", ".join(map(str, USAGE_DAYS))}
+            self._send(400, json.dumps(body).encode(), "application/json")
+            return
+        body = {**st.usage.get(days), "quota": read_quota(st.paths.quota, time.time())}
+        self._send(200, json.dumps(body).encode(), "application/json")
+
+    def _stream(self, stream: Stream) -> None:
+        q = stream.subscribe()
+        if q is None:
+            self._send(503, b"too many streams", "text/plain")
+            return
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Connection", "keep-alive")
+            self.end_headers()
+            self.close_connection = True
+            self.wfile.write(b"retry: 2000\n: connected\n\n")
+            self.wfile.flush()
+            while not stream.stop.is_set():
+                try:
+                    ev = q.get(timeout=STREAM_PING_S)
+                    msg = b"data: " + json.dumps(ev, separators=(",", ":")).encode() + b"\n\n"
+                except queue.Empty:
+                    msg = b": ping\n\n"
+                self.wfile.write(msg)
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            pass
+        finally:
+            stream.unsubscribe(q)
+
 
 def make_server(port: int, days: int, host: str = "127.0.0.1",
-                paths: Optional[Paths] = None, audit: bool = True) -> ThreadingHTTPServer:
+                paths: Optional[Paths] = None, audit: bool = True,
+                usage_builder: Any = None) -> ThreadingHTTPServer:
     if host != "127.0.0.1":
         raise ValueError("the dashboard binds 127.0.0.1 only")
     srv = ThreadingHTTPServer((host, port), _Handler)
     srv.daemon_threads = True
-    srv.state = _State(paths or Paths(), max(1, days), audit)  # type: ignore[attr-defined]
+    srv.state = _State(paths or Paths(), max(1, days), audit, usage_builder)  # type: ignore[attr-defined]
     return srv
 
 

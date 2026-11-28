@@ -1,0 +1,25 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "skill-router",
+  "description": "skill-router: route every Claude Code prompt to the right skill, and discover the ones you are missing.",
+  "owner": {
+    "name": "hussi9",
+    "url": "https://github.com/hussi9"
+  },
+  "plugins": [
+    {
+      "name": "skill-router",
+      "source": "./",
+      "description": "Route every prompt to the right installed skill; rank by your own usage; suggest uninstalled skills only when nothing installed fits.",
+      "version": "2.4.0",
+      "author": {
+        "name": "hussi9",
+        "url": "https://github.com/hussi9"
+      },
+      "homepage": "https://github.com/hussi9/skill-router",
+      "license": "MIT",
+      "category": "productivity",
+      "keywords": ["skills", "routing", "skill-discovery", "hooks"]
+    }
+  ]
+}

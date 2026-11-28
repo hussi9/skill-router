@@ -54,6 +54,10 @@ OWNED_SCRIPTS = (
     "skill-router/scripts/subagent_brief.py",
     "skill-router/scripts/build_catalog.py",
     "skill-router/scripts/outcomes.py",
+    "skill-router/scripts/task_brief.py",
+    "skill-router/scripts/startup_maintenance.py",
+    "skill-router/scripts/preference.py",
+    "skill-router/scripts/external_discovery.py",
 )
 
 
@@ -273,7 +277,23 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--remove", action="store_true")
+    ap.add_argument("--force", action="store_true",
+                    help="install into settings.json even though the plugin is enabled")
     args = ap.parse_args()
+
+    # Installed as a plugin, the hooks come from hooks/hooks.json. A second copy in
+    # settings.json would run every hook twice (double-logged skills, two cards).
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        import paths  # type: ignore[import-not-found]
+        plugin_on = paths.plugin_enabled()
+    except ImportError:
+        plugin_on = False
+    if plugin_on and not args.remove and not args.force:
+        print("skill-router is enabled as a Claude Code plugin; its hooks load from "
+              "hooks/hooks.json.\nNot adding them to settings.json (that would run them twice). "
+              "To take old copies out: python3 scripts/install_hooks.py --remove", file=sys.stderr)
+        return 2
 
     if not SETTINGS.is_file():
         print(f"no settings file at {SETTINGS}", file=sys.stderr)

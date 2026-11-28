@@ -347,7 +347,7 @@ def build_skill_vectors(state: "State") -> None:
         mtime = SKILL_INDEX.stat().st_mtime
         entries = json.loads(SKILL_INDEX.read_text(encoding="utf-8")).get("entries") or []
         docs = [e for e in entries if e.get("name") and e.get("type") not in _SKILL_SKIP_TYPES
-                and e.get("kind") not in ("process", "meta") and e["name"] != "skill-router"]
+                and e.get("kind") not in ("process", "meta") and e["name"] not in ("skill-router", "skill-router:skill-router")]
         t0 = time.perf_counter()
         mat = np.array(list(state.model.embed([_skill_doc(e) for e in docs])), dtype=np.float32)
         mat /= np.linalg.norm(mat, axis=1, keepdims=True) + 1e-9

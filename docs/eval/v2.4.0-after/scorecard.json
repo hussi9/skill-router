@@ -1,0 +1,1862 @@
+{
+ "meta": {
+  "label": "v2.4.0 after eval-driven fixes",
+  "commit": "58c02d8",
+  "mode": "fixture",
+  "date": "2026-11-28 10:08 PST",
+  "n_cases": 139,
+  "by_type": {
+   "installed": 107,
+   "none": 16,
+   "external": 16
+  },
+  "labelers": [
+   "grok-bot-2026-11-28"
+  ]
+ },
+ "scores": {
+  "routing_pref_on": {
+   "n": 107,
+   "top1": 55.1,
+   "top3": 59.8,
+   "silent": 15.0
+  },
+  "ranker_pref_on": {
+   "n": 107,
+   "top1": 58.9,
+   "top3": 81.3
+  },
+  "routing_pref_off": {
+   "n": 107,
+   "top1": 54.2,
+   "top3": 58.9,
+   "silent": 15.0
+  },
+  "ranker_pref_off": {
+   "n": 107,
+   "top1": 57.9,
+   "top3": 81.3
+  },
+  "by_labeler": {
+   "grok-bot-2026-11-28": {
+    "n": 107,
+    "top1": 55.1,
+    "top3": 59.8
+   }
+  },
+  "shortlist": {
+   "lines": 0,
+   "precision": null,
+   "on_chat": 0
+  },
+  "silent_on_chat": {
+   "n": 16,
+   "silent": 100.0
+  },
+  "external": {
+   "n_needed": 16,
+   "useful": 50.0,
+   "false_when_installed_fits": 3.7,
+   "false_on_chat": 0.0,
+   "precision": 57.1,
+   "prompts_with_suggestion": 14,
+   "false_examples": [
+    {
+     "id": "in-008",
+     "prompt": "typescript throws 40 generic constraint errors after upgrading to 5.6",
+     "suggested": [
+      "fp-errors"
+     ]
+    },
+    {
+     "id": "in-034",
+     "prompt": "build a voice agent that answers phone calls",
+     "suggested": [
+      "agentphone",
+      "placecall"
+     ]
+    },
+    {
+     "id": "in-044",
+     "prompt": "review the architecture of this service for scaling problems",
+     "suggested": [
+      "telegram-bot-builder",
+      "monopoly"
+     ]
+    },
+    {
+     "id": "in-050",
+     "prompt": "plan the migration from REST to GraphQL before we write code",
+     "suggested": [
+      "api-integration-architect"
+     ]
+    },
+    {
+     "id": "ex-002",
+     "prompt": "write terraform modules for an EKS cluster with managed node groups",
+     "suggested": [
+      "azure-validate",
+      "azure-aks"
+     ]
+    },
+    {
+     "id": "ex-013",
+     "prompt": "set up dbt models and tests for our snowflake warehouse",
+     "suggested": [
+      "altimate-code",
+      "sql-sentinel"
+     ]
+    }
+   ]
+  }
+ },
+ "latency_ms": {
+  "n": 139,
+  "p50": 81.63349999813363,
+  "p95": 89.62895898730494,
+  "max": 106.26358300214633
+ },
+ "listing": {
+  "budget_chars": 40000,
+  "listing_chars_now": 63516,
+  "listing_chars_after": 39996,
+  "user_skills": 219,
+  "name_only": 148
+ },
+ "misses": [
+  {
+   "id": "in-004",
+   "prompt": "postgres query on the orders table takes 9 seconds, make it fast",
+   "shown": [],
+   "expect": [
+    "postgresql-optimization"
+   ]
+  },
+  {
+   "id": "in-006",
+   "prompt": "lighthouse says LCP is 6s on the landing page, speed it up",
+   "shown": [
+    "copywriting"
+   ],
+   "expect": [
+    "web-performance-optimization"
+   ]
+  },
+  {
+   "id": "in-007",
+   "prompt": "the bundle is 4MB and first load is slow, cut it down",
+   "shown": [
+    "superpowers:systematic-debugging"
+   ],
+   "expect": [
+    "web-performance-optimization",
+    "react-best-practices"
+   ]
+  },
+  {
+   "id": "in-010",
+   "prompt": "playwright e2e test for login is flaky on CI, stabilize it",
+   "shown": [
+    "browser-automation"
+   ],
+   "expect": [
+    "playwright-skill",
+    "playwright",
+    "systematic-debugging",
+    "debugger"
+   ]
+  },
+  {
+   "id": "in-013",
+   "prompt": "make the settings screen look less generic, it looks like every AI app",
+   "shown": [
+    "better-layout",
+    "superpowers:writing-plans"
+   ],
+   "expect": [
+    "design-taste-frontend",
+    "impeccable",
+    "frontend-design",
+    "minimalist-ui",
+    "better-ui"
+   ]
+  },
+  {
+   "id": "in-016",
+   "prompt": "the color palette is muddy, pick better colors with proper contrast",
+   "shown": [],
+   "expect": [
+    "better-colors",
+    "theme-factory"
+   ]
+  },
+  {
+   "id": "in-017",
+   "prompt": "fix the typography scale and font pairing on the blog",
+   "shown": [
+    "ui-ux-pro-max"
+   ],
+   "expect": [
+    "better-typography",
+    "frontend-design"
+   ]
+  },
+  {
+   "id": "in-020",
+   "prompt": "build a 3d product viewer with three.js on the homepage",
+   "shown": [
+    "copywriting",
+    "superpowers:writing-plans"
+   ],
+   "expect": [
+    "3d-web-experience",
+    "3dviz-pro-max"
+   ]
+  },
+  {
+   "id": "in-024",
+   "prompt": "build a native expo screen with a tab bar and stack navigation",
+   "shown": [
+    "hig-components-layout",
+    "superpowers:writing-plans"
+   ],
+   "expect": [
+    "building-native-ui",
+    "frontend-mobile-development-component-scaffold",
+    "mobile-design"
+   ]
+  },
+  {
+   "id": "in-028",
+   "prompt": "add stripe billing portal so users can cancel their plan",
+   "shown": [
+    "churn-prevention",
+    "superpowers:writing-plans"
+   ],
+   "expect": [
+    "stripe-integration"
+   ]
+  },
+  {
+   "id": "in-030",
+   "prompt": "write a cloudflare worker that proxies and caches our API",
+   "shown": [
+    "superpowers:writing-plans"
+   ],
+   "expect": [
+    "cloudflare-workers-expert"
+   ]
+  },
+  {
+   "id": "in-031",
+   "prompt": "call the gemini API with structured output from our node backend",
+   "shown": [
+    "native-data-fetching"
+   ],
+   "expect": [
+    "gemini-api-integration"
+   ]
+  },
+  {
+   "id": "in-034",
+   "prompt": "build a voice agent that answers phone calls",
+   "shown": [
+    "mobile-design",
+    "superpowers:writing-plans"
+   ],
+   "expect": [
+    "voice-ai-development"
+   ]
+  },
+  {
+   "id": "in-037",
+   "prompt": "design a multi-cloud architecture across aws and gcp for failover",
+   "shown": [
+    "superpowers:systematic-debugging"
+   ],
+   "expect": [
+    "multi-cloud-architecture",
+    "cloud-architect"
+   ]
+  },
+  {
+   "id": "in-044",
+   "prompt": "review the architecture of this service for scaling problems",
+   "shown": [],
+   "expect": [
+    "architect-review",
+    "architecture",
+    "improve-codebase-architecture"
+   ]
+  },
+  {
+   "id": "in-045",
+   "prompt": "set up a git worktree so I can work on two branches at once",
+   "shown": [
+    "superpowers:writing-plans"
+   ],
+   "expect": [
+    "using-git-worktrees"
+   ]
+  },
+  {
+   "id": "in-046",
+   "prompt": "create a feature branch and a draft PR for the auth work",
+   "shown": [],
+   "expect": [
+    "create-branch",
+    "github",
+    "finishing-a-development-branch"
+   ]
+  },
+  {
+   "id": "in-047",
+   "prompt": "write a good commit message for these staged changes",
+   "shown": [
+    "superpowers:writing-plans"
+   ],
+   "expect": [
+    "commit"
+   ]
+  },
+  {
+   "id": "in-051",
+   "prompt": "execute the plan in docs/plan.md step by step",
+   "shown": [
+    "writing-plans"
+   ],
+   "expect": [
+    "executing-plans",
+    "subagent-driven-development"
+   ]
+  },
+  {
+   "id": "in-052",
+   "prompt": "brainstorm features for a habit tracking app",
+   "shown": [],
+   "expect": [
+    "brainstorming",
+    "multi-agent-brainstorming",
+    "product-inventor"
+   ]
+  },
+  {
+   "id": "in-053",
+   "prompt": "write tests first for the new discount calculator",
+   "shown": [
+    "superpowers:writing-plans"
+   ],
+   "expect": [
+    "test-driven-development"
+   ]
+  },
+  {
+   "id": "in-056",
+   "prompt": "simplify this 600 line service, it is hard to read",
+   "shown": [],
+   "expect": [
+    "code-simplifier",
+    "simplify",
+    "improve-codebase-architecture"
+   ]
+  },
+  {
+   "id": "in-059",
+   "prompt": "wrap up this branch: tests, merge or PR, cleanup",
+   "shown": [],
+   "expect": [
+    "finishing-a-development-branch"
+   ]
+  },
+  {
+   "id": "in-062",
+   "prompt": "interview me hard about this product idea before I build it",
+   "shown": [],
+   "expect": [
+    "grill-me",
+    "grilling"
+   ]
+  },
+  {
+   "id": "in-063",
+   "prompt": "find a skill that can help with excel pivot tables",
+   "shown": [
+    "google-analytics-automation"
+   ],
+   "expect": [
+    "find-skills"
+   ]
+  }
+ ],
+ "per_case": {
+  "in-001": {
+   "card": [
+    "superpowers:systematic-debugging"
+   ],
+   "shortlist": [],
+   "shown": [
+    "superpowers:systematic-debugging"
+   ],
+   "external": []
+  },
+  "in-002": {
+   "card": [
+    "superpowers:systematic-debugging"
+   ],
+   "shortlist": [],
+   "shown": [
+    "superpowers:systematic-debugging"
+   ],
+   "external": []
+  },
+  "in-003": {
+   "card": [
+    "superpowers:systematic-debugging"
+   ],
+   "shortlist": [],
+   "shown": [
+    "superpowers:systematic-debugging"
+   ],
+   "external": []
+  },
+  "in-004": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "in-005": {
+   "card": [
+    "postgresql-optimization"
+   ],
+   "shortlist": [],
+   "shown": [
+    "postgresql-optimization"
+   ],
+   "external": []
+  },
+  "in-006": {
+   "card": [
+    "copywriting"
+   ],
+   "shortlist": [],
+   "shown": [
+    "copywriting"
+   ],
+   "external": []
+  },
+  "in-007": {
+   "card": [
+    "superpowers:systematic-debugging"
+   ],
+   "shortlist": [],
+   "shown": [
+    "superpowers:systematic-debugging"
+   ],
+   "external": []
+  },
+  "in-008": {
+   "card": [
+    "superpowers:systematic-debugging"
+   ],
+   "shortlist": [],
+   "shown": [
+    "superpowers:systematic-debugging"
+   ],
+   "external": [
+    "fp-errors"
+   ]
+  },
+  "in-009": {
+   "card": [
+    "expo-dev-client",
+    "superpowers:systematic-debugging"
+   ],
+   "shortlist": [],
+   "shown": [
+    "expo-dev-client",
+    "superpowers:systematic-debugging"
+   ],
+   "external": []
+  },
+  "in-010": {
+   "card": [
+    "browser-automation"
+   ],
+   "shortlist": [],
+   "shown": [
+    "browser-automation"
+   ],
+   "external": []
+  },
+  "in-011": {
+   "card": [
+    "copywriting",
+    "frontend-design:frontend-design"
+   ],
+   "shortlist": [],
+   "shown": [
+    "copywriting",
+    "frontend-design:frontend-design"
+   ],
+   "external": []
+  },
+  "in-012": {
+   "card": [
+    "frontend-design:frontend-design"
+   ],
+   "shortlist": [],
+   "shown": [
+    "frontend-design:frontend-design"
+   ],
+   "external": []
+  },
+  "in-013": {
+   "card": [
+    "better-layout",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "better-layout",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-014": {
+   "card": [
+    "tailwind-patterns",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "tailwind-patterns",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-015": {
+   "card": [
+    "design-taste-frontend",
+    "frontend-design:frontend-design"
+   ],
+   "shortlist": [],
+   "shown": [
+    "design-taste-frontend",
+    "frontend-design:frontend-design"
+   ],
+   "external": []
+  },
+  "in-016": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "in-017": {
+   "card": [
+    "ui-ux-pro-max"
+   ],
+   "shortlist": [],
+   "shown": [
+    "ui-ux-pro-max"
+   ],
+   "external": []
+  },
+  "in-018": {
+   "card": [
+    "find-animation-opportunities",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "find-animation-opportunities",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-019": {
+   "card": [
+    "fixing-accessibility"
+   ],
+   "shortlist": [],
+   "shown": [
+    "fixing-accessibility"
+   ],
+   "external": []
+  },
+  "in-020": {
+   "card": [
+    "copywriting",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "copywriting",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-021": {
+   "card": [
+    "hig-foundations",
+    "frontend-design:frontend-design"
+   ],
+   "shortlist": [],
+   "shown": [
+    "hig-foundations",
+    "frontend-design:frontend-design"
+   ],
+   "external": []
+  },
+  "in-022": {
+   "card": [
+    "frontend-ui-dark-ts",
+    "frontend-design:frontend-design"
+   ],
+   "shortlist": [],
+   "shown": [
+    "frontend-ui-dark-ts",
+    "frontend-design:frontend-design"
+   ],
+   "external": []
+  },
+  "in-023": {
+   "card": [
+    "senior-frontend",
+    "frontend-design:frontend-design"
+   ],
+   "shortlist": [],
+   "shown": [
+    "senior-frontend",
+    "frontend-design:frontend-design"
+   ],
+   "external": []
+  },
+  "in-024": {
+   "card": [
+    "hig-components-layout",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "hig-components-layout",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-025": {
+   "card": [
+    "theme-factory",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "theme-factory",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-026": {
+   "card": [
+    "canvas-design",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "canvas-design",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-027": {
+   "card": [
+    "stripe-integration",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "stripe-integration",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-028": {
+   "card": [
+    "churn-prevention",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "churn-prevention",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-029": {
+   "card": [
+    "mcp-builder",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "mcp-builder",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-030": {
+   "card": [
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-031": {
+   "card": [
+    "native-data-fetching"
+   ],
+   "shortlist": [],
+   "shown": [
+    "native-data-fetching"
+   ],
+   "external": []
+  },
+  "in-032": {
+   "card": [
+    "claude-api"
+   ],
+   "shortlist": [],
+   "shown": [
+    "claude-api"
+   ],
+   "external": []
+  },
+  "in-033": {
+   "card": [
+    "embedding-strategies",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "embedding-strategies",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-034": {
+   "card": [
+    "mobile-design",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "mobile-design",
+    "superpowers:writing-plans"
+   ],
+   "external": [
+    "agentphone",
+    "placecall"
+   ]
+  },
+  "in-035": {
+   "card": [
+    "local-llm-expert"
+   ],
+   "shortlist": [],
+   "shown": [
+    "local-llm-expert"
+   ],
+   "external": []
+  },
+  "in-036": {
+   "card": [
+    "hugging-face-datasets"
+   ],
+   "shortlist": [],
+   "shown": [
+    "hugging-face-datasets"
+   ],
+   "external": []
+  },
+  "in-037": {
+   "card": [
+    "superpowers:systematic-debugging"
+   ],
+   "shortlist": [],
+   "shown": [
+    "superpowers:systematic-debugging"
+   ],
+   "external": []
+  },
+  "in-038": {
+   "card": [
+    "cost-optimization"
+   ],
+   "shortlist": [],
+   "shown": [
+    "cost-optimization"
+   ],
+   "external": []
+  },
+  "in-039": {
+   "card": [
+    "i18n-localization",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "i18n-localization",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-040": {
+   "card": [
+    "google-analytics-automation",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "google-analytics-automation",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-041": {
+   "card": [
+    "notion-automation"
+   ],
+   "shortlist": [],
+   "shown": [
+    "notion-automation"
+   ],
+   "external": []
+  },
+  "in-042": {
+   "card": [
+    "backend-development-feature-development",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "backend-development-feature-development",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-043": {
+   "card": [
+    "architecture-decision-records",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "architecture-decision-records",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-044": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": [
+    "telegram-bot-builder",
+    "monopoly"
+   ]
+  },
+  "in-045": {
+   "card": [
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-046": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "in-047": {
+   "card": [
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-048": {
+   "card": [
+    "issues"
+   ],
+   "shortlist": [],
+   "shown": [
+    "issues"
+   ],
+   "external": []
+  },
+  "in-049": {
+   "card": [
+    "playwright"
+   ],
+   "shortlist": [],
+   "shown": [
+    "playwright"
+   ],
+   "external": []
+  },
+  "in-050": {
+   "card": [
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "superpowers:writing-plans"
+   ],
+   "external": [
+    "api-integration-architect"
+   ]
+  },
+  "in-051": {
+   "card": [
+    "writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "writing-plans"
+   ],
+   "external": []
+  },
+  "in-052": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "in-053": {
+   "card": [
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-054": {
+   "card": [
+    "superpowers:requesting-code-review"
+   ],
+   "shortlist": [],
+   "shown": [
+    "superpowers:requesting-code-review"
+   ],
+   "external": []
+  },
+  "in-055": {
+   "card": [
+    "product-manager",
+    "superpowers:requesting-code-review"
+   ],
+   "shortlist": [],
+   "shown": [
+    "product-manager",
+    "superpowers:requesting-code-review"
+   ],
+   "external": []
+  },
+  "in-056": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "in-057": {
+   "card": [
+    "dispatching-parallel-agents"
+   ],
+   "shortlist": [],
+   "shown": [
+    "dispatching-parallel-agents"
+   ],
+   "external": []
+  },
+  "in-058": {
+   "card": [
+    "superpowers:verification-before-completion",
+    "vercel:deploy"
+   ],
+   "shortlist": [],
+   "shown": [
+    "superpowers:verification-before-completion",
+    "vercel:deploy"
+   ],
+   "external": []
+  },
+  "in-059": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "in-060": {
+   "card": [
+    "superpowers:writing-skills"
+   ],
+   "shortlist": [],
+   "shown": [
+    "superpowers:writing-skills"
+   ],
+   "external": []
+  },
+  "in-061": {
+   "card": [
+    "agents-md",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "agents-md",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-062": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "in-063": {
+   "card": [
+    "google-analytics-automation"
+   ],
+   "shortlist": [],
+   "shown": [
+    "google-analytics-automation"
+   ],
+   "external": []
+  },
+  "in-064": {
+   "card": [
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-065": {
+   "card": [
+    "doc-coauthoring",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "doc-coauthoring",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-066": {
+   "card": [
+    "avoid-ai-writing"
+   ],
+   "shortlist": [],
+   "shown": [
+    "avoid-ai-writing"
+   ],
+   "external": []
+  },
+  "in-067": {
+   "card": [
+    "blog-writing-guide",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "blog-writing-guide",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-068": {
+   "card": [
+    "blog-writing-guide",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "blog-writing-guide",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-069": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "in-070": {
+   "card": [
+    "citation-management"
+   ],
+   "shortlist": [],
+   "shown": [
+    "citation-management"
+   ],
+   "external": []
+  },
+  "in-071": {
+   "card": [
+    "audio-transcriber"
+   ],
+   "shortlist": [],
+   "shown": [
+    "audio-transcriber"
+   ],
+   "external": []
+  },
+  "in-072": {
+   "card": [
+    "youtube-summarizer"
+   ],
+   "shortlist": [],
+   "shown": [
+    "youtube-summarizer"
+   ],
+   "external": []
+  },
+  "in-073": {
+   "card": [
+    "data-storytelling"
+   ],
+   "shortlist": [],
+   "shown": [
+    "data-storytelling"
+   ],
+   "external": []
+  },
+  "in-074": {
+   "card": [
+    "prompt-library",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "prompt-library",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-075": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "in-076": {
+   "card": [
+    "ai-ml",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "ai-ml",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-077": {
+   "card": [
+    "copywriting",
+    "frontend-design:frontend-design"
+   ],
+   "shortlist": [],
+   "shown": [
+    "copywriting",
+    "frontend-design:frontend-design"
+   ],
+   "external": []
+  },
+  "in-078": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "in-079": {
+   "card": [
+    "onboarding-cro"
+   ],
+   "shortlist": [],
+   "shown": [
+    "onboarding-cro"
+   ],
+   "external": []
+  },
+  "in-080": {
+   "card": [
+    "paywall-upgrade-cro",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "paywall-upgrade-cro",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-081": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "in-082": {
+   "card": [
+    "email-sequence",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "email-sequence",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-083": {
+   "card": [
+    "churn-prevention",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "churn-prevention",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-084": {
+   "card": [
+    "screenshots",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "screenshots",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-085": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "in-086": {
+   "card": [
+    "referral-program",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "referral-program",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-087": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "in-088": {
+   "card": [
+    "ad-creative",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "ad-creative",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-089": {
+   "card": [
+    "seo-audit"
+   ],
+   "shortlist": [],
+   "shown": [
+    "seo-audit"
+   ],
+   "external": []
+  },
+  "in-090": {
+   "card": [
+    "seo-schema"
+   ],
+   "shortlist": [],
+   "shown": [
+    "seo-schema"
+   ],
+   "external": []
+  },
+  "in-091": {
+   "card": [
+    "superpowers:systematic-debugging"
+   ],
+   "shortlist": [],
+   "shown": [
+    "superpowers:systematic-debugging"
+   ],
+   "external": []
+  },
+  "in-092": {
+   "card": [
+    "app-store-optimization"
+   ],
+   "shortlist": [],
+   "shown": [
+    "app-store-optimization"
+   ],
+   "external": []
+  },
+  "in-093": {
+   "card": [
+    "expo-deployment",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "expo-deployment",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-094": {
+   "card": [
+    "linkedin-post-writer",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "linkedin-post-writer",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-095": {
+   "card": [
+    "linkedin-profile-optimizer"
+   ],
+   "shortlist": [],
+   "shown": [
+    "linkedin-profile-optimizer"
+   ],
+   "external": []
+  },
+  "in-096": {
+   "card": [
+    "postiz"
+   ],
+   "shortlist": [],
+   "shown": [
+    "postiz"
+   ],
+   "external": []
+  },
+  "in-097": {
+   "card": [
+    "postiz"
+   ],
+   "shortlist": [],
+   "shown": [
+    "postiz"
+   ],
+   "external": []
+  },
+  "in-098": {
+   "card": [
+    "postiz"
+   ],
+   "shortlist": [],
+   "shown": [
+    "postiz"
+   ],
+   "external": []
+  },
+  "in-099": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "in-100": {
+   "card": [
+    "startup-business-analyst-business-case",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "startup-business-analyst-business-case",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-101": {
+   "card": [
+    "competitive-landscape"
+   ],
+   "shortlist": [],
+   "shown": [
+    "competitive-landscape"
+   ],
+   "external": []
+  },
+  "in-102": {
+   "card": [
+    "product-manager-toolkit",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "product-manager-toolkit",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-103": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "in-104": {
+   "card": [
+    "remotion-render",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "remotion-render",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-105": {
+   "card": [
+    "remotion-render"
+   ],
+   "shortlist": [],
+   "shown": [
+    "remotion-render"
+   ],
+   "external": []
+  },
+  "in-106": {
+   "card": [
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "in-107": {
+   "card": [
+    "viral-generator-builder",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "viral-generator-builder",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "no-001": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "no-002": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "no-003": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "no-004": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "no-005": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "no-006": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "no-007": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "no-008": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "no-009": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "no-010": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "no-011": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "no-012": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "no-013": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "no-014": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "no-015": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "no-016": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": []
+  },
+  "ex-001": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": [
+    "helm-charts",
+    "helm-chart-scaffolding"
+   ]
+  },
+  "ex-002": {
+   "card": [
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "superpowers:writing-plans"
+   ],
+   "external": [
+    "azure-validate",
+    "azure-aks"
+   ]
+  },
+  "ex-003": {
+   "card": [],
+   "shortlist": [],
+   "shown": [],
+   "external": [
+    "solidity-security",
+    "web3-audit"
+   ]
+  },
+  "ex-004": {
+   "card": [
+    "prototype",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "prototype",
+    "superpowers:writing-plans"
+   ],
+   "external": [
+    "unity-ai-game-creator",
+    "unity"
+   ]
+  },
+  "ex-005": {
+   "card": [
+    "apple-design",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "apple-design",
+    "superpowers:writing-plans"
+   ],
+   "external": [
+    "flutter-expert"
+   ]
+  },
+  "ex-006": {
+   "card": [
+    "copywriting-psychologist",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "copywriting-psychologist",
+    "superpowers:writing-plans"
+   ],
+   "external": [
+    "salesforce-development",
+    "salesforce-automation"
+   ]
+  },
+  "ex-007": {
+   "card": [
+    "native-data-fetching",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "native-data-fetching",
+    "superpowers:writing-plans"
+   ],
+   "external": [
+    "llm-inference-scaling",
+    "kubernetes-hardening"
+   ]
+  },
+  "ex-008": {
+   "card": [
+    "impeccable",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "impeccable",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "ex-009": {
+   "card": [
+    "senior-frontend",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "senior-frontend",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "ex-010": {
+   "card": [
+    "hugging-face-datasets",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "hugging-face-datasets",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "ex-011": {
+   "card": [
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "superpowers:writing-plans"
+   ],
+   "external": [
+    "godot-gdscript-patterns",
+    "godot-4-migration"
+   ]
+  },
+  "ex-012": {
+   "card": [
+    "landing-page-generator",
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "landing-page-generator",
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "ex-013": {
+   "card": [
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "superpowers:writing-plans"
+   ],
+   "external": [
+    "altimate-code",
+    "sql-sentinel"
+   ]
+  },
+  "ex-014": {
+   "card": [
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "superpowers:writing-plans"
+   ],
+   "external": []
+  },
+  "ex-015": {
+   "card": [
+    "paid-ads"
+   ],
+   "shortlist": [],
+   "shown": [
+    "paid-ads"
+   ],
+   "external": []
+  },
+  "ex-016": {
+   "card": [
+    "superpowers:writing-plans"
+   ],
+   "shortlist": [],
+   "shown": [
+    "superpowers:writing-plans"
+   ],
+   "external": [
+    "chrome-extension-developer",
+    "claude-in-chrome-troubleshooting"
+   ]
+  }
+ },
+ "compare": {
+  "routing_pref_on.top1": [
+   43.0,
+   55.1
+  ],
+  "routing_pref_on.top3": [
+   46.7,
+   59.8
+  ],
+  "routing_pref_off.top1": [
+   42.1,
+   54.2
+  ],
+  "routing_pref_off.top3": [
+   45.8,
+   58.9
+  ],
+  "ranker_pref_on.top1": [
+   58.9,
+   58.9
+  ],
+  "ranker_pref_on.top3": [
+   81.3,
+   81.3
+  ],
+  "ranker_pref_off.top1": [
+   57.9,
+   57.9
+  ],
+  "ranker_pref_off.top3": [
+   81.3,
+   81.3
+  ],
+  "external.useful": [
+   56.2,
+   50.0
+  ],
+  "external.false_when_installed_fits": [
+   12.1,
+   3.7
+  ],
+  "external.false_on_chat": [
+   0.0,
+   0.0
+  ],
+  "external.precision": [
+   37.5,
+   57.1
+  ],
+  "silent_on_chat": [
+   93.8,
+   100.0
+  ],
+  "shortlist.lines": [
+   0,
+   0
+  ],
+  "shortlist.precision": [
+   null,
+   null
+  ],
+  "latency.p50": [
+   90,
+   82
+  ],
+  "latency.p95": [
+   96,
+   90
+  ],
+  "listing.after": [
+   39982,
+   39996
+  ]
+ }
+}

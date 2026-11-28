@@ -193,6 +193,11 @@ OPERATE_RE = _re(
 SKIP_RE = _re(
     # Harness text that arrives as a user turn: the skill it names is already loaded.
     r"^\s*\(Re-invocation of /",
+    # A bare go-ahead names no work of its own ("sounds good, go ahead" routed to
+    # copywriting in the v2.4 eval). The work it approves was routed when it was asked.
+    r"^\s*(?:(?:ok(?:ay)?|sure|yes|yep|yeah|great|cool|perfect|nice|sounds good|looks good|"
+    r"lgtm|thanks?|thank you|go ahead|proceed|do it|continue|carry on|go for it|please)"
+    r"[\s,.!]*)+$",
     # Anchored short questions (factual lookup / explanation)
     r"^\s*what does\b", r"^\s*what is\b", r"^\s*how does\b", r"^\s*how do i\b",
     r"^\s*explain\b", r"^\s*show me\b", r"^\s*where (is|are)\b",
@@ -995,7 +1000,10 @@ def record_override(reason: str, prompt: Optional[str] = None, session_id: str =
 # hook on whatever python3 happens to be first on PATH, and a missing
 # third-party import there would take the whole router down.
 
-PERSONAL_FILE = Path(__file__).resolve().parents[1] / "SKILL.personal.md"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import paths as _paths  # noqa: E402
+
+PERSONAL_FILE = _paths.personal_file()
 
 # A trigger shorter than this is too collision-prone to be evidence — "qa" or
 # "ios" would fire on half of all prompts.
@@ -1440,13 +1448,15 @@ def _drop_soft(chain: list[Step]) -> list[Step]:
     (>= OVERRIDE_THRESHOLD explicit corrections). Silent: no announcement, no
     enforcement, no log noise. Returns a new list; original untouched."""
     return [s for s in chain
-            if not is_deferred(s.skill) and s.skill != SELF_SKILL and s.skill not in LOADED]
+            if not is_deferred(s.skill) and s.skill not in SELF_SKILLS and s.skill not in LOADED]
 
 
 # The router's own skill was the single most-loaded skill while it ran (46 of
 # 215 loads): a personal `projects:` entry listed it, so any prompt saying
 # "routing" pulled ~2.5k tokens of router documentation into the session.
 SELF_SKILL = "skill-router"
+# Installed as a plugin, the router's own skill is namespaced.
+SELF_SKILLS = frozenset({SELF_SKILL, "skill-router:skill-router"})
 
 # Skills already loaded in this session (skill_invoked.py records them). A
 # skill body stays in context once loaded, so a second card for it buys
@@ -1785,7 +1795,7 @@ def _route_from_jev(prompt: str, jev, res, domains: list[str],
 
     def usable(pick) -> bool:
         return (bool(pick.name) and valid_skill(pick.name) and not is_deferred(pick.name)
-                and pick.name != SELF_SKILL and pick.name not in LOADED)
+                and pick.name not in SELF_SKILLS and pick.name not in LOADED)
 
     d = jev.domain
     if usable(d) and d.tier == "route":
@@ -2060,9 +2070,10 @@ def _learned_fallback(prompt: str, domains: list[str]) -> tuple[str, list[Step],
 
 def route(prompt: str) -> tuple[str, list[Step], list[str], str]:
     """Return (path, chain, domains, announcement)."""
-    global JEV_ANSWERED, JEV_CHOICE
+    global JEV_ANSWERED, JEV_CHOICE, LAST_CARD
     JEV_ANSWERED = False
     JEV_CHOICE = None
+    LAST_CARD = RouteCard()   # a SKIP must not inherit the previous prompt's card
     domains = detect_domains(prompt)
 
     # A question is a question even when it names a project: "what does the
@@ -2578,7 +2589,7 @@ def _rrf(*orders: list, k: int = 10) -> list:
 
 
 def _shortlistable(name: str, types: dict, kind: str = "domain", loaded: frozenset = frozenset()) -> bool:
-    return (kind not in ("process", "meta") and name != SELF_SKILL and name not in loaded
+    return (kind not in ("process", "meta") and name not in SELF_SKILLS and name not in loaded
             and types.get(name, "") not in _NOT_SHORTLISTED_TYPES)
 
 
@@ -2691,7 +2702,7 @@ def jev_shortlist_line(prompt: str, path: str, jev, exclude: frozenset = frozens
     types = _entry_types()
     names: list[str] = []
     for n in jev.ranked:
-        if (n == SELF_SKILL or n in LOADED or n in exclude or types.get(n, "") in _NOT_SHORTLISTED_TYPES
+        if (n in SELF_SKILLS or n in LOADED or n in exclude or types.get(n, "") in _NOT_SHORTLISTED_TYPES
                 or not valid_skill(n) or is_deferred(n)):
             continue
         names.append(n)
@@ -2882,6 +2893,70 @@ def _held_out_this_turn(path: str, chain: list[Step], text: str) -> bool:
         return False
 
 
+# ---- Layer 2: external discovery (scripts/external_discovery.py) --------------
+#
+# One flow: the card names the best installed skill (boosted by layer 1, your
+# usage); when no installed skill clears the routing bar, at most two lines point
+# at an uninstalled skill that fits clearly better, with its source URL. Never
+# enforced, never installed automatically, never repeated within a session.
+
+# A domain skill chosen by Jev (≥ 0.8) or a project route is final: no external line.
+# One chosen by the lexical index or the small model can still be a stretch (a Helm
+# chart prompt landing on diagram-design), so an external skill may appear beside it,
+# but only when it out-scores the best installed skill by EXTERNAL_BEAT_CARD.
+_FINAL_DECIDERS = frozenset({"jev", "project-route"})
+_LEXICAL_DECIDERS = frozenset({"index", "llm"})
+EXTERNAL_BEAT_CARD = 2.0
+
+
+def _card_confident(chain: list[Step]) -> "bool | float":
+    """True: an installed domain skill is final. A float: the margin an external skill
+    must beat installed coverage by. False: no installed domain skill cleared the bar."""
+    card = LAST_CARD
+    if not chain or card is None or getattr(card, "primary_kind", "") in ("", "process"):
+        return False
+    decided = getattr(card, "decided_by", "")
+    if decided in _FINAL_DECIDERS:
+        return True
+    if decided in _LEXICAL_DECIDERS:
+        return EXTERNAL_BEAT_CARD
+    return False
+
+
+def _installed_evidence(prompt: str) -> bool:
+    """An installed domain skill has distinctive (not just vocabulary) evidence for the prompt."""
+    try:
+        import index_match  # type: ignore[import-not-found]
+        return index_match.classify(prompt).confidence in ("high", "low")
+    except Exception:
+        return False
+
+
+def _external_block(prompt: str, path: str, card_confident: "bool | float",
+                    record: bool) -> Optional[str]:
+    """Rendered suggestion lines, "" for none, or None when the cached index is
+    absent (the caller then falls back to the legacy online suggestion)."""
+    if card_confident is True or os.environ.get("SKILL_ROUTER_EXTERNAL", "1") in ("0", "off", "false"):
+        return ""
+    if _work_signal(prompt) < WORK_AT:
+        return ""
+    if card_confident is False and _installed_evidence(prompt):
+        # v2.4 (eval-driven): no domain card, but an installed skill has distinctive
+        # evidence for this prompt — an outside skill must clear the higher margin.
+        card_confident = EXTERNAL_BEAT_CARD
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import external_discovery  # type: ignore[import-not-found]
+        if external_discovery.load_index() is None:
+            return None
+        beat = card_confident if isinstance(card_confident, float) else None
+        return external_discovery.suggest(prompt, session_id=SESSION_ID, record=record, beat=beat)
+    except Exception as exc:
+        if os.environ.get("SKILL_ROUTER_DEBUG") == "1":
+            print(f"[skill-router] external discovery failed: {exc}", file=sys.stderr)
+        return ""
+
+
 def main() -> int:
     if os.environ.get("SKILL_ROUTER_OFF") == "1":   # a Kimi offload child, or the user
         return 0
@@ -2938,6 +3013,10 @@ def main() -> int:
         return 0
     if announcement:
         print(announcement)
+        external = _external_block(prompt, path, card_confident=_card_confident(chain),
+                                   record=hook_mode)
+        if external:
+            print(external)
         if hook_mode:
             _record_printed_shortlists(announcement)
         # Logging, like pending state, belongs to hook mode only. Every test
@@ -2963,14 +3042,19 @@ def main() -> int:
         if line and hook_mode and _shortlist_recent(SESSION_ID, line.split(": ", 1)[1].split(" · "),
                                                     record=False):
             line = ""
-        suggestion = None if line else suggest_online_skill(prompt)
+        external = _external_block(prompt, path, card_confident=False, record=hook_mode)
+        suggestion = None if (line or external is not None) else suggest_online_skill(prompt)
         if line and _held_out_this_turn(path, [], line):
             _record_outcome_shown([], line, held_out=True)
         elif line:
             print(line)
+            if external:
+                print(external)
             if hook_mode:
                 _record_printed_shortlists(line)
                 _record_outcome_shown([], line)
+        elif external:
+            print(external)
         elif suggestion is not None:
             print(render_online_suggestion(suggestion))
         elif os.environ.get("SKILL_ROUTER_DEBUG") == "1":
