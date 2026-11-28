@@ -447,6 +447,9 @@ _SECRET_ENV = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH|SESS
                          r"^AWS_|^GH_|^GITHUB_|^ANTHROPIC|^OPENAI|^SSH_", re.IGNORECASE)
 
 
+_GIT_CONFIG_ENV = re.compile(r"^GIT_CONFIG_(COUNT|KEY_\d+|VALUE_\d+|PARAMETERS)$")
+
+
 def safe_git(args: list[str]) -> list[str]:
     return ["git", *SAFE_GIT, *args]
 
@@ -454,7 +457,11 @@ def safe_git(args: list[str]) -> list[str]:
 def scrubbed_env(env: Optional[dict] = None) -> dict:
     """The environment minus anything that looks like a credential or an agent socket."""
     env = dict(os.environ if env is None else env)
-    return {k: v for k, v in env.items() if not _SECRET_ENV.search(k)}
+    # GIT_CONFIG_COUNT/KEY_n/VALUE_n travel as a set: the credential filter drops
+    # GIT_CONFIG_KEY_n (it contains "KEY"), and a COUNT left behind makes every git
+    # call fail with "missing config key". Drop the whole set.
+    return {k: v for k, v in env.items()
+            if not _SECRET_ENV.search(k) and not _GIT_CONFIG_ENV.match(k)}
 
 
 def git_fingerprint(path: Path) -> str:

@@ -481,3 +481,9 @@ def test_advisor_calls_counted_from_server_tool_blocks() -> None:
               {"type": "result", "is_error": False, "usage": {"iterations": [{"type": "message"}]},
                "modelUsage": {"claude-sonnet-5-5": {"costUSD": 0.1}, "claude-opus-5-5": {"costUSD": 0.2}}}]
     assert rt.parse_run(json.dumps(events))["advisor_calls"] == 2
+
+
+def test_scrubbed_env_drops_git_config_env_as_a_set() -> None:
+    env = rt.scrubbed_env({"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "a.b",
+                           "GIT_CONFIG_VALUE_0": "c", "PATH": "/bin", "GH_TOKEN": "x"})
+    assert env == {"PATH": "/bin"}
