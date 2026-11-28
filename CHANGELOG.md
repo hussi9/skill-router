@@ -2,6 +2,28 @@
 
 ## v2.4.0 — 2026-11-28
 
+### Eval suite and eval-driven fixes
+
+- `scripts/eval/run_eval.py`: one command, markdown + JSON scorecard. Drives the real hook in a
+  throwaway HOME over 139 labelled public prompts (labelled by an AI agent; not yet human-reviewed),
+  with and without layer 1; measures routing and ranker top-1/top-3, silence on chat, external
+  suggestion usefulness / false rate / precision, hook latency and listing characters. `--live`
+  uses a read-only copy of your setup; `--mine N` adds transcript prompts. Runs in CI
+  (`.github/workflows/eval.yml`) with gates.
+- Public fixture, before → after: routing top-1 43.0 → 55.1 %, top-3 46.7 → 59.8 %, silent on
+  installed-fit prompts 34.6 → 15.0 %, false "Consider installing" 12.1 → 3.7 %, suggestion
+  precision 37.5 → 57.1 %, useful suggestions 56.2 → 50.0 % (one fewer), p95 latency 90 ms both.
+- Path detection: everyday work verbs with an object (use, plan, summarize, transcribe, pick, …)
+  and requests in a later clause count as work. A bare go-ahead is SKIP.
+- External suggestions: installed skills compete with their enriched triggers; an outside skill
+  needs the 2× margin whenever an installed skill has distinctive evidence.
+- `listing_plan.py` counts the names of collapsed skills (it under-reported by ~6k chars) and
+  keeps the plan within budget.
+- `replay_test` drops `GIT_CONFIG_COUNT/KEY_n/VALUE_n` as a set (the tampered-.git test failed
+  on machines that export them).
+- Plugin icon; `lint.yml` no longer checks files and headings removed in v2.0.
+
+
 ### Claude Code plugin
 
 - The session-start "Fits your recent work, not installed" line is now opt-in (`SKILL_ROUTER_SESSION_ONLINE=1`); it matched on generic words. Per-prompt external discovery replaces it. `doctor` finds `task_brief` in plugin hooks.

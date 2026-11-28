@@ -1,6 +1,6 @@
 # skill-router
 
-[![GitHub stars](https://img.shields.io/github/stars/hussi9/skill-router?style=social)](https://github.com/hussi9/skill-router/stargazers) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![CI](https://github.com/hussi9/skill-router/workflows/lint/badge.svg)](https://github.com/hussi9/skill-router/actions)
+[![GitHub stars](https://img.shields.io/github/stars/hussi9/skill-router?style=social)](https://github.com/hussi9/skill-router/stargazers) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![CI](https://github.com/hussi9/skill-router/workflows/lint/badge.svg)](https://github.com/hussi9/skill-router/actions) [![tests + eval](https://github.com/hussi9/skill-router/actions/workflows/eval.yml/badge.svg)](https://github.com/hussi9/skill-router/actions/workflows/eval.yml)
 
 **Your skill first, the process skill second, gates and memory on the card — before any tool fires.**
 
@@ -208,6 +208,34 @@ python3 ~/.claude/skills/skill-router/scripts/index_match.py --all "the prompt"
 
 The calibration set is curated and encodes the author's expectations; read 99.1 % as "the regressions are gone", not as a field rate. The field number is the follow rate the learner computes over live sessions, baseline 17 % on `writing-plans` under v3.
 
+### Routing eval (v2.4)
+
+`python3 scripts/eval/run_eval.py` sends 139 labelled prompts through the real hook in a
+throwaway `HOME` and writes a markdown + JSON scorecard. It runs on every pull request.
+The calibration above checks the *triage path*; this eval checks *which skill* the hook
+shows. It is the harder number. Deterministic path only (Jev, the small model and the
+embedder are off). The labels were written by an AI agent from skill descriptions and
+have not been reviewed by a person yet. Details: [scripts/eval/README.md](./scripts/eval/README.md).
+
+Public fixture (309 public skills), before → after the v2.4 eval-driven fixes:
+
+| | before (916c3d5) | after |
+|---|---|---|
+| Routing top-1 (first skill the hook shows is right) | 43.0 % | **55.1 %** |
+| Routing top-3 | 46.7 % | **59.8 %** |
+| Silent although an installed skill fits | 34.6 % | **15.0 %** |
+| Silent on chat and questions | 93.8 % | **100 %** |
+| "Consider installing" when an installed skill fits (false) | 12.1 % | **3.7 %** |
+| "Consider installing" precision | 37.5 % | **57.1 %** |
+| "Consider installing" useful when nothing installed fits | 56.2 % | 50.0 % |
+| Hook latency p50 / p95 | 80 / 90 ms | 82 / 90 ms |
+
+Layer 1 (usage preference) moves routing top-1 by under one point either way
+(55.1 % on vs 54.2 % off here; 36.4 % vs 37.0 % on the author's live setup), which is
+what a bounded tie-breaker should do. The ranker alone has the right skill in its top three
+81 % of the time, so the card logic, not the index, is where the next gains are.
+Scorecards: [before](./docs/eval/v2.4.0-before/scorecard.md), [after](./docs/eval/v2.4.0-after/scorecard.md).
+
 ## Customize
 
 - **Project routes and projects** — `SKILL.personal.md`: `routes:` (name → skill, tier, gates) and `projects:` (aliases, skills, memory files, gates). Prove a route fires: `python3 scripts/router.py <<< "your prompt"`.
@@ -274,6 +302,30 @@ archiving unused skills and the budget fraction may help. Details: [docs/visibil
 | [docs/self-improvement.md](./docs/self-improvement.md) | What the learner computes and how it surfaces |
 | [references/routing-tables.md](./references/routing-tables.md) | The process tables, announcement format, dispatch protocol |
 | [docs/proof.md](./docs/proof.md) | Real-session screenshots |
+
+## skill-router and surenode-ai/skill-discovery
+
+They do different jobs and work fine side by side.
+
+[surenode-ai/skill-discovery](https://github.com/surenode-ai/skill-discovery) is an
+**inventory and security** tool. It walks the skill folders of every coding agent on a
+machine (Claude Code, Codex, Cursor, OpenCode, Antigravity, Windsurf, Copilot, Kiro),
+fingerprints each skill, flags secrets and malicious-skill patterns, and reports the
+result to a person, a CI job or a governance server. It answers "what is installed here,
+and is any of it risky?"
+
+skill-router is a **routing and discovery** tool for Claude Code. On every prompt it picks
+which installed skill to load first, puts gates and memory on the card, learns from what
+you actually use, and — only when nothing installed fits — suggests a vetted outside skill.
+It answers "which skill should this prompt use, and is there a better one I don't have?"
+
+What skill-router borrowed, with credit (Apache-2.0, see
+[third_party/skill-discovery](./third_party/skill-discovery/)): the list of agent skill
+roots, the order-independent SHA-256 skill fingerprint used for duplicate detection, and
+several risk heuristics (environment-variable exfiltration, bytecode tampering,
+prompt injection aimed at scanners, registry tampering) now used to screen outside
+suggestions. If you need an audit trail or fleet-wide inventory, use skill-discovery for
+that; skill-router does not report anywhere.
 
 ## Works with
 
