@@ -52,7 +52,7 @@ COMMANDS_DIR = HOME / ".claude" / "commands"
 PLUGINS_DIR = HOME / ".claude" / "plugins" / "cache"
 
 OVERRIDE_HINT = (
-    'Wrong call? Run: python3 ~/.claude/skills/skill-router/scripts/'
+    'Wrong call? Run: python3 ' + str(Path(__file__).resolve().parent) + '/'
     'router_override.py "<reason>" — that clears the rule and teaches the '
     "router. Or the user can type [no-router]."
 )

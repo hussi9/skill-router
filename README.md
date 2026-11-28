@@ -91,25 +91,102 @@ When nothing installed fits, the router can point at a popular, audit-screened s
 
 ## Install
 
+skill-router is a Claude Code plugin (it ships its own marketplace):
+
 ```bash
-git clone https://github.com/hussi9/skill-router ~/devpro/skill-router
-ln -s ~/devpro/skill-router ~/.claude/skills/skill-router
-python3 ~/.claude/skills/skill-router/scripts/install_hooks.py     # wires 6 hook events into ~/.claude/settings.json
-python3 ~/.claude/skills/skill-router/scripts/build_catalog.py
-python3 ~/.claude/skills/skill-router/scripts/build_index.py --enrich
+claude plugin marketplace add hussi9/skill-router
+claude plugin install skill-router@skill-router
+```
+
+or inside a session: `/plugin install skill-router --marketplace hussi9/skill-router`.
+Restart Claude Code (or run `/reload-plugins`). The hooks load from the plugin's
+`hooks/hooks.json`; nothing is written into `settings.json`. The catalog, index,
+usage ranking and external-skill cache rebuild in the background at session start.
+
+Working on the router itself? Point the marketplace at your checkout instead; a
+marketplace added from a local path loads the plugin in place, so edits apply at
+the next session start:
+
+```bash
+claude plugin marketplace add ~/devpro/skill-router
+claude plugin install skill-router@skill-router
 ```
 
 Optional, for Jev: `export TYPESAFE_API_KEY=...`. For the fallback small-model stage: put `GEMINI_API_KEY` (or `ANTHROPIC_API_KEY`) in the environment, or in Doppler (`shared/prd`) and let `scripts/refresh_env.py` cache it. Without a key the router is lexical-only and still routes.
 
-Restart Claude Code. The catalog, index and learner rebuild in the background at every session start.
+Your project routes (`SKILL.personal.md`) live outside the plugin, at
+`~/.claude/skill-router/SKILL.personal.md`, so plugin updates never touch them
+(`$SKILL_ROUTER_PERSONAL_FILE` overrides the path). Learned data stays where it
+always was, in `~/.claude/skill_router_*`.
+
+### Migrating from the symlink install (v2.3 and earlier)
+
+The old install was a checkout symlinked to `~/.claude/skills/skill-router` plus
+hooks merged into `~/.claude/settings.json`. Keeping both would run every hook
+twice, so after installing the plugin:
+
+```bash
+cp ~/.claude/settings.json ~/.claude/settings.json.bak
+mkdir -p ~/.claude/skill-router
+cp ~/.claude/skills/skill-router/SKILL.personal.md ~/.claude/skill-router/ 2>/dev/null
+python3 ~/.claude/skills/skill-router/scripts/install_hooks.py --remove   # old hooks out of settings.json
+rm ~/.claude/skills/skill-router                                          # the symlink only, not its target
+python3 "$(claude plugin list --json | python3 -c 'import json,sys;print(next(p["installPath"] for p in json.load(sys.stdin) if p["id"].startswith("skill-router@")))')/scripts/doctor.py"
+```
+
+`doctor.py` reports `hooks wired once (plugin)`; if it finds router hooks left in
+`settings.json` it says so. `install_hooks.py` refuses to add hooks while the
+plugin is enabled. The legacy layout still works: the root `SKILL.md` is
+generated from `skills/skill-router/SKILL.md` for it.
+
+## How discovery works
+
+One route card, two layers:
+
+1. **Your skills, ranked by your usage** (`scripts/preference.py`). Every Skill
+   call — from the router log, `skill_usage.log`, and an incremental backfill of
+   Claude Code transcripts (`~/.claude/projects/**/*.jsonl`, skill names and
+   timestamps only) — goes into `~/.claude/skill_router_usage.json`. Score =
+   recency-weighted frequency (30-day half-life) × test outcomes after the skill
+   loaded, plus optional pins in `~/.claude/skill_router_prefs.json`
+   (`{"pin": ["code-craft"], "demote": ["old-skill"], "boost": {"x": 0.5}}`).
+   The ranker applies it as a tie-break worth at most ±8 % of a skill's score, so
+   a clearly better match always wins. `preference.py --show` prints the ranking.
+2. **Skills you do not have** (`scripts/external_discovery.py`). A background
+   SessionStart job refreshes the online catalogs weekly (antigravity, the
+   Anthropic marketplace mirror, the skills.sh leaderboard) and builds an offline
+   BM25 index of uninstalled skills, screened with risk heuristics adapted from
+   [surenode-ai/skill-discovery](https://github.com/surenode-ai/skill-discovery)
+   (environment dumps, bytecode loading, reviewer-directed prompt injection,
+   registry tampering, pipe-to-shell). On a work prompt where no installed domain
+   skill cleared the routing bar, and an uninstalled one scores clearly higher than
+   your best installed match, the card adds at most two `Consider installing`
+   lines with the source URL and install command. Jev-confirmed and project-route
+   cards never get one; risky candidates are never shown; a name is not repeated
+   within a session; nothing is ever installed automatically.
+   `external_discovery.py "<prompt>"` shows what would be suggested and why.
+
+Housekeeping that uses the same data:
+
+- `scripts/skill_safety.py --dupes` — skill folders that are byte-identical across
+  `~/.claude/skills`, `~/.agents/skills`, `~/.agent/skills`, Cursor, Codex and other
+  agents' folders (order-independent SHA-256 fingerprints). The catalog also marks
+  content-identical entries with `duplicate_of`.
+- `scripts/listing_plan.py` — Claude Code lists skill descriptions within a budget
+  (1 % of the context window; about 40,000 characters on a 1M-token model). With
+  hundreds of skills most descriptions are dropped. The plan keeps the router and
+  your most-used skills described and collapses the long tail to `"name-only"` via
+  `skillOverrides` (still invocable, still routed). It prints the plan by default;
+  `--apply` writes it after backing up `settings.json`.
 
 ## Verify
 
 ```bash
-python3 ~/.claude/skills/skill-router/scripts/doctor.py
+python3 ~/.claude/skills/skill-router/scripts/doctor.py   # legacy install
+# plugin install: python3 <installPath>/scripts/doctor.py (see `claude plugin list --json`)
 ```
 
-Twelve checks: hooks wired, scripts present, no route names an uninstalled skill, catalog and index fresh, model stage status, sub-agent hand-off hook, no expired demotions, agents follow the session model, learned overlay fresh, smoke prompts routed. Then type any non-trivial task in a new session and look for `[skill-router]` before the first tool call.
+Twelve checks: hooks wired (plugin or settings.json, and not both), scripts present, no route names an uninstalled skill, catalog and index fresh, model stage status, sub-agent hand-off hook, no expired demotions, agents follow the session model, learned overlay fresh, smoke prompts routed. Then type any non-trivial task in a new session and look for `[skill-router]` before the first tool call.
 
 A route looked wrong? See the ranking and why:
 

@@ -92,6 +92,59 @@ def load_settings() -> dict:
         return {}
 
 
+def plugin_hooks() -> dict:
+    """This copy's hooks/hooks.json when the skill-router plugin is enabled, with
+    ${CLAUDE_PLUGIN_ROOT} resolved to this copy and every entry marked as ours."""
+    try:
+        import paths  # type: ignore[import-not-found]
+        if not paths.plugin_enabled(load_settings()):
+            return {}
+        data = json.loads((ROOT / "hooks" / "hooks.json").read_text())
+    except (OSError, ValueError, ImportError):
+        return {}
+    out: dict = {}
+    for event, groups in (data.get("hooks") or {}).items():
+        for group in groups if isinstance(groups, list) else []:
+            hooks = []
+            for h in group.get("hooks", []) if isinstance(group, dict) else []:
+                if isinstance(h, dict):
+                    h = dict(h, _skill_router=True)
+                    h["command"] = str(h.get("command", "")).replace("${CLAUDE_PLUGIN_ROOT}", str(ROOT))
+                    hooks.append(h)
+            out.setdefault(event, []).append(dict(group, hooks=hooks))
+    return out
+
+
+def effective_hooks() -> dict:
+    """settings.json hooks plus the plugin's, the way Claude Code merges them."""
+    merged: dict = {}
+    for source in (load_settings().get("hooks", {}) or {}, plugin_hooks()):
+        for event, groups in source.items():
+            if isinstance(groups, list):
+                merged.setdefault(event, []).extend(groups)
+    return merged
+
+
+def _settings_router_hooks() -> int:
+    n = 0
+    for groups in (load_settings().get("hooks", {}) or {}).values():
+        for g in groups if isinstance(groups, list) else []:
+            for h in g.get("hooks", []) if isinstance(g, dict) else []:
+                if isinstance(h, dict) and _hook_is_ours(h):
+                    n += 1
+    return n
+
+
+def check_not_doubled(r: Report) -> None:
+    """Plugin enabled AND router hooks still in settings.json → every hook runs twice."""
+    if not plugin_hooks():
+        return
+    n = _settings_router_hooks()
+    r.check("hooks wired once (plugin)", n == 0,
+            "plugin hooks active" + (f"; {n} legacy router hook(s) still in settings.json" if n else ""),
+            "python3 scripts/install_hooks.py --remove   # take the legacy copies out of settings.json")
+
+
 def check_hooks(r: Report) -> None:
     """Are the router's hooks wired into settings.json?
 
@@ -109,7 +162,7 @@ def check_hooks(r: Report) -> None:
         def _is_ours(hook: dict) -> bool:  # type: ignore[misc]
             return bool(hook.get("_skill_router"))
 
-    hooks = load_settings().get("hooks", {})
+    hooks = effective_hooks()
     installed = {
         event for event in REQUIRED_EVENTS
         for group in hooks.get(event, []) if isinstance(group, dict)
@@ -123,7 +176,7 @@ def check_hooks(r: Report) -> None:
                for g in hooks.get(event, []) if isinstance(hooks.get(event), list))
     ]
     r.check(
-        "hooks installed in settings.json",
+        "hooks installed (plugin or settings.json)",
         not missing,
         f"{len(installed)}/{len(REQUIRED_EVENTS)} events wired"
         + (f"; missing {', '.join(missing)}" if missing else "")
@@ -206,7 +259,7 @@ def check_listing(r: Report) -> None:
 
 
 def check_hook_scripts(r: Report) -> None:
-    hooks = load_settings().get("hooks", {})
+    hooks = effective_hooks()
     missing: list[str] = []
     for event, groups in hooks.items():
         for group in groups if isinstance(groups, list) else []:
@@ -216,7 +269,8 @@ def check_hook_scripts(r: Report) -> None:
                 if not (isinstance(hook, dict) and _hook_is_ours(hook)):
                     continue
                 for token in str(hook.get("command", "")).split():
-                    if token.endswith((".py", ".sh")) and "/" in token:
+                    token = token.strip("\"'")
+                    if token.endswith((".py", ".sh")) and "/" in token and "$" not in token:
                         if not Path(token).is_file():
                             missing.append(f"{event}:{token}")
     r.check("hook scripts exist on disk", not missing,
@@ -303,6 +357,8 @@ def _tilde(path: Path) -> str:
 
 def check_live_drift(r: Report) -> None:
     live = live_install_dir(load_settings())
+    if live is None and plugin_hooks():
+        return  # the plugin runs this very copy: nothing can drift
     if live is None:
         return  # no hook to compare; check_hooks already reports that
     stale = drift(ROOT, live)
@@ -645,6 +701,7 @@ def main() -> int:
     gate = args.gate or os.environ.get("SKILL_ROUTER_DOCTOR_GATE") == "1"
     r = Report(args.quiet, gate=gate)
     check_hooks(r)
+    check_not_doubled(r)
     check_hook_scripts(r)
     check_live_drift(r)
     check_skill_audit(r)

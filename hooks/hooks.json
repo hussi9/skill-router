@@ -1,0 +1,128 @@
+{
+  "description": "skill-router hooks: route card, IRON RULE, sub-agent briefs, usage learning, background catalog + discovery refresh.",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "out=$(SKILL_ROUTER_HOOK_MODE=1 python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/router.py\" 2>/dev/null); [ -z \"$out\" ] && exit 0; jq -n --arg msg \"$out\" '{systemMessage: $msg, hookSpecificOutput: {hookEventName: \"UserPromptSubmit\", additionalContext: $msg}}'",
+            "timeout": 12
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|Task|NotebookEdit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/iron_rule_hook.py\" pre",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "Task|Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "SKILL_ROUTER_HOOK_MODE=1 python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/task_brief.py\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/skill_invoked.py\"",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "in=$(cat); case \"$in\" in *pytest*|*vitest*|*jest*|*\"npm test\"*|*\"go test\"*|*\"cargo test\"*) printf '%s' \"$in\" | python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/outcomes.py\" --post-bash ;; esac",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "in=$(cat); case \"$in\" in *pytest*|*vitest*|*jest*|*\"npm test\"*|*\"go test\"*|*\"cargo test\"*) printf '%s' \"$in\" | python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/outcomes.py\" --post-bash-failure ;; esac",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/iron_rule_hook.py\" stop",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/subagent_brief.py\"",
+            "timeout": 8
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/session_brief.py\"",
+            "timeout": 3
+          }
+        ]
+      },
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/startup_maintenance.py\" --hook",
+            "timeout": 35,
+            "async": true
+          }
+        ]
+      },
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r=\"${CLAUDE_PLUGIN_ROOT}/scripts\"; python3 \"$r/build_index.py\" --quiet --enrich >/dev/null 2>&1; python3 \"$r/refresh_env.py\" >/dev/null 2>&1; python3 \"$r/learn.py\" --quiet --compact --refresh-online >/dev/null 2>&1; python3 \"$r/preference.py\" --quiet >/dev/null 2>&1; python3 \"$r/external_discovery.py\" --refresh --quiet >/dev/null 2>&1; bash \"$r/ensure-plugin-deps.sh\" >/dev/null 2>&1; exit 0",
+            "timeout": 300,
+            "async": true
+          }
+        ]
+      }
+    ]
+  }
+}

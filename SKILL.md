@@ -1,7 +1,8 @@
 ---
 name: skill-router
-description: Use when a [skill-router] route card appears in the turn, when no card appeared on a non-trivial task, or when a route looks wrong. Routes every prompt to the right installed skill, pairs it with a process skill, tiers enforcement, and briefs sub-agents. 79 local skills + plugin skills indexed.
+description: Use when a [skill-router] route card or a "Consider installing" line appears in the turn, when no card appeared on a non-trivial task, when a route looks wrong, or when the user asks to find a skill. Routes every prompt to the right installed skill (ranked with your own usage), pairs it with a process skill, tiers enforcement, briefs sub-agents, and suggests uninstalled skills only when nothing installed fits.
 ---
+<!-- Generated from skills/skill-router/SKILL.md by scripts/sync_skill_md.py for legacy ~/.claude/skills/skill-router installs. Edit the source, not this file. -->
 
 # Skill Router (v4.2)
 
@@ -41,7 +42,7 @@ The user can also write `[no-router]` in their message.
 1. **Project route** in `SKILL.personal.md` (`@economicalai`, `capgo`, …) — deterministic.
 2. **Jev** (TypeSafe System One, `jev_choose.py`, ~0.4 s, cached) reads the whole enriched index (`~/.claude/skill_index.json`) in one call — no lexical pre-filter, so typos do not matter — and answers two Choice questions: domain skill, process skill. Confidence ≥ 0.8 routes; anything lower is silence (a 0.5–0.8 `Possible fit:` line exists behind `SKILL_ROUTER_JEV_SUGGEST=1`, off by default — it was right one time in three). When Jev answers, only Jev puts a skill on the card; a skill already loaded this session is never carded again.
 3. **Fallback** when Jev fails or passes 1.2 s: lexical rank of the index (~50 ms), then a small model (Gemini Flash-Lite, ~1 s, cached) over the top candidates.
-4. **Process table** (`references/routing-tables.md`) supplies the process leg on the fallback path only.
+4. **Process table** (`~/.claude/skills/skill-router/references/routing-tables.md`) supplies the process leg on the fallback path only.
 
 Questions, discussion and harness noise get no card. Silence is an answer.
 
@@ -56,12 +57,12 @@ anything ambiguous). Same 0.8 gate; below it, or `heavy`, nothing changes.
 |---|---|
 | Sub-agent dispatch | The `Task`/`Agent` hook judges the sub-agent's *own* prompt and sets `model`: light → `haiku`, standard → `sonnet`, else inherits the session. An explicit `model=` in your call always wins. |
 | Route card | `Work: light (jev 0.91) → sub-agents dispatch on haiku` — one line, only when the tier moves the model. Delegate the bulk part; it will come back on Haiku. |
-| Quota strained | When the status line has reported a 5-hour or weekly window ≥ 80 % and the work is light/standard, the card adds one line pointing at Kimi: `bash scripts/kimi_offload.sh [--tier light] "<task>"` — a second `claude -p` on Moonshot (K2.7-code for light, K3 1M otherwise). Run it from Bash and use its output. Heavy work never goes to Kimi. Once per half hour per session; at ≥ 95 % the bar drops from 0.8 to 0.5. |
+| Quota strained | When the status line has reported a 5-hour or weekly window ≥ 80 % and the work is light/standard, the card adds one line pointing at Kimi: `bash ~/.claude/skills/skill-router/scripts/kimi_offload.sh [--tier light] "<task>"` — a second `claude -p` on Moonshot (K2.7-code for light, K3 1M otherwise). Run it from Bash and use its output. Heavy work never goes to Kimi. Once per half hour per session; at ≥ 95 % the bar drops from 0.8 to 0.5. |
 
 Knobs: `SKILL_ROUTER_SUBAGENT_MODEL=0` (never set a dispatch model),
 `SKILL_ROUTER_KIMI=quota|always|off` (default `quota`),
 `SKILL_ROUTER_QUOTA_HIGH=80`, `SKILL_ROUTER_QUOTA_CRITICAL=95`.
-`scripts/quota.py` prints what the router currently believes.
+`~/.claude/skills/skill-router/scripts/quota.py` prints what the router currently believes.
 The whole router stands down under `SKILL_ROUTER_OFF=1` (the Kimi child sets it).
 
 ## Sub-agents
@@ -77,24 +78,54 @@ Non-trivial task, no `[skill-router]` line? Run the fallback yourself:
 `python3 ~/.claude/skills/skill-router/scripts/router.py <<< "the prompt"`.
 If that is silent too, routing may be dead: `python3 ~/.claude/skills/skill-router/scripts/doctor.py`.
 
+## How discovery works
+
+Two layers feed one route card.
+
+1. **Your skills, ranked by your usage.** `preference.py` builds a usage store
+   (`~/.claude/skill_router_usage.json`) from every Skill call: the router log,
+   `skill_usage.log` and a one-time, incremental backfill of Claude Code
+   transcripts. Score = recency-weighted frequency (30-day half-life) × test
+   outcomes after the skill loaded, plus optional pins/demotions in
+   `~/.claude/skill_router_prefs.json` (`{"pin": [...], "demote": [...]}`). The
+   ranker uses it only to break near-ties: at most ±8 % of a skill's score, so a
+   clearly better match always wins.
+2. **Skills you do not have.** A background SessionStart job keeps an offline
+   catalog of uninstalled skills (antigravity, Anthropic marketplace, skills.sh),
+   screened with risk heuristics. Only when no installed domain skill clears the
+   routing bar does the card add at most two lines:
+
+```
+[skill-router] Consider installing `helm-charts` (online:antigravity): Create, manage, and deploy Helm charts… — <source URL>
+[skill-router]   install (review the source first): <install command>
+```
+
+When you see one: mention it to the user with the source link; do not install
+it yourself, and carry on with the best installed skill or none. Installing is
+the user's decision, after they review the source.
+
 ## Find an external skill
 
 When the user asks to find a skill or extend capabilities, use the integrated manual discovery command with short public search terms:
 
 ```sh
-python3 scripts/find_skills.py --query 'react performance' --out /tmp/skill-search-new --rank
+python3 ~/.claude/skills/skill-router/scripts/find_skills.py --query 'react performance' --out /tmp/skill-search-new --rank
 ```
 
-Search queries go to skills.sh; `--rank` additionally sends the query and source descriptions to the configured JEV provider. Never pass private conversation history automatically. The command checks the installed index, inspects pinned public SKILL.md sources, and returns candidates with provenance, popularity metadata and structured inspection failures. JEV ranks at the unchanged **0.8** threshold and can abstain. Results require source review and cannot invoke or install a skill. Installation is a separate user-directed action. See [manual discovery](docs/find-skills.md) for bounds, options and partial-result handling. This command does not change prompt hooks or the current installed-skill routing policy.
+Search queries go to skills.sh; `--rank` additionally sends the query and source descriptions to the configured JEV provider. Never pass private conversation history automatically. The command checks the installed index, inspects pinned public SKILL.md sources, and returns candidates with provenance, popularity metadata and structured inspection failures. JEV ranks at the unchanged **0.8** threshold and can abstain. Results require source review and cannot invoke or install a skill. Installation is a separate user-directed action. See `~/.claude/skills/skill-router/docs/find-skills.md` for bounds, options and partial-result handling. This command does not change prompt hooks or the current installed-skill routing policy.
 
 ## Maintenance
 
 | Command | When |
 |---|---|
-| `scripts/doctor.py` | routing feels dead, or after a Claude Code upgrade |
-| `scripts/build_index.py --enrich` | you installed or edited a skill |
-| `scripts/index_match.py --all "<prompt>"` | a route looked wrong — see the ranking |
-| `scripts/learn.py --show` | what has been learned |
-| `scripts/check.sh` | after editing any routing logic |
+| `~/.claude/skills/skill-router/scripts/doctor.py` | routing feels dead, or after a Claude Code upgrade |
+| `~/.claude/skills/skill-router/scripts/build_index.py --enrich` | you installed or edited a skill |
+| `~/.claude/skills/skill-router/scripts/index_match.py --all "<prompt>"` | a route looked wrong — see the ranking |
+| `~/.claude/skills/skill-router/scripts/learn.py --show` | what has been learned |
+| `~/.claude/skills/skill-router/scripts/check.sh` | after editing any routing logic |
+| `~/.claude/skills/skill-router/scripts/preference.py --show` | which skills your usage ranks first |
+| `~/.claude/skills/skill-router/scripts/external_discovery.py "<prompt>"` | what external skill would be suggested, and why |
+| `~/.claude/skills/skill-router/scripts/skill_safety.py --dupes` | byte-identical skills installed under several names or agents |
+| `~/.claude/skills/skill-router/scripts/listing_plan.py` | keep the skill listing inside Claude Code's budget |
 
-Project routes, projects, gates: `SKILL.personal.md`. Full tables and protocols: `references/routing-tables.md`.
+Project routes, projects, gates: `SKILL.personal.md` (kept outside the plugin at `~/.claude/skill-router/SKILL.personal.md`, so updates never touch it). Full tables and protocols: `~/.claude/skills/skill-router/references/routing-tables.md`.

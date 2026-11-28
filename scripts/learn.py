@@ -102,7 +102,7 @@ DISCOVERY_RECENT_DAYS = 14
 
 # Meta-skills never become a learning target: routing to the router is circular,
 # and the two generic loaders say nothing about the task.
-EXCLUDED_SKILLS = frozenset({"skill-router", "superpowers:using-superpowers"})
+EXCLUDED_SKILLS = frozenset({"skill-router", "skill-router:skill-router", "superpowers:using-superpowers"})
 
 # Dead-daemon noise. These events carry 800-byte neighbour dumps from an
 # embedder that has not run in months; they are 56% of the log by lines and

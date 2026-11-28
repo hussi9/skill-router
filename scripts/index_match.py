@@ -25,6 +25,7 @@ import json
 import math
 import os
 import re
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional, Sequence
@@ -423,6 +424,24 @@ def _score(doc: _Doc, q: Sequence[str], original: set[str], idx: _Index) -> Matc
                  rare, very_rare, project_hit, doc.gates, doc.memory, strong)
 
 
+def _preferences() -> dict:
+    """{skill: pref} from preference.py's usage store; {} when absent or disabled."""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import preference  # type: ignore[import-not-found]
+        return preference.load()
+    except Exception:
+        return {}
+
+
+def _pref_boost(name: str, score: float, prefs: dict) -> float:
+    try:
+        import preference  # type: ignore[import-not-found]
+        return preference.boost(name, score, prefs)
+    except Exception:
+        return score
+
+
 def rank(prompt: str, limit: int = 5, index_path: Optional[str] = None,
          kinds: Optional[Sequence[str]] = None) -> list[Match]:
     idx = load_index(index_path)
@@ -438,6 +457,7 @@ def rank(prompt: str, limit: int = 5, index_path: Optional[str] = None,
     full_credit = set(base) | set(phrase_tokens(prompt))
     norm = math.sqrt(len(base))
     named = prompt_projects(base, idx)
+    prefs = _preferences()
     out: list[Match] = []
     for d in idx.docs:
         if kinds and d.kind not in kinds:
@@ -453,6 +473,9 @@ def rank(prompt: str, limit: int = 5, index_path: Optional[str] = None,
             mine = {idx.alias_project[t] for t in d.project_tokens if t in idx.alias_project}
             if mine and not (mine & named):
                 score *= 0.35
+        # Layer 1: your own usage breaks near-ties (at most ±PREF_WEIGHT of the score).
+        if prefs:
+            score = _pref_boost(m.name, score, prefs)
         out.append(Match(m.name, round(score / norm, 3), m.kind, m.owner, m.description,
                          m.hits, m.rare_hits, m.very_rare_hits, m.project_hit, m.gates, m.memory,
                          m.strong_hits))

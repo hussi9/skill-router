@@ -41,6 +41,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -314,7 +315,7 @@ def plugin_enabled(plugin: str, marketplace: str, off: frozenset[str]) -> bool:
     return f"{plugin}@{marketplace}" not in off
 
 
-def scan_plugins() -> tuple[list[dict], list[dict]]:
+def scan_plugins(off: Optional[frozenset] = None) -> tuple[list[dict], list[dict]]:
     """Return (skill_entries, agent_entries) for the newest version of each plugin."""
     skills: list[dict] = []
     agents: list[dict] = []
@@ -324,7 +325,7 @@ def scan_plugins() -> tuple[list[dict], list[dict]]:
         owners = sorted(PLUGINS_CACHE.iterdir())
     except OSError:
         return skills, agents
-    off = disabled_plugins()
+    off = disabled_plugins() if off is None else off
     for owner in owners:
         if not owner.is_dir():
             continue
@@ -354,6 +355,41 @@ def scan_project(cwd: Path) -> list[dict]:
     out.extend(scan_dir_skills(root, "project-skill", True, "project"))
     out.extend(scan_commands(cwd / ".claude" / "commands", "project-command", True, "project"))
     return out
+
+
+def _content_fingerprint(path: str) -> Optional[str]:
+    """SHA-256 of a skill's SKILL.md (or command file) with line endings normalised.
+
+    Same text under two names — a user copy of a plugin skill, a skill symlinked into
+    two agents' folders, a renamed fork — gets the same fingerprint. Full-folder
+    fingerprints (scripts/skill_safety.py --dupes) are stricter but too slow for here.
+    """
+    try:
+        raw = Path(path).read_bytes()
+    except OSError:
+        return None
+    text = raw.decode("utf-8", "replace").replace("\r\n", "\n").replace("\r", "\n").strip()
+    # A renamed copy differs only in its frontmatter name: that is still a duplicate.
+    text = re.sub(r"(?m)^name:.*$", "", text, count=1).strip()
+    return "sha256:" + hashlib.sha256(text.encode()).hexdigest() if text else None
+
+
+def mark_duplicates(entries: list[dict]) -> None:
+    """Annotate content-identical entries: the first (highest-priority) keeps the name,
+    later ones get ``duplicate_of``. Nothing is removed — routing is unchanged; the
+    listing plan and doctor use the mark to suggest what to prune."""
+    first: dict[str, str] = {}
+    for s in entries:
+        if s.get("type") == "builtin" or not s.get("source_path"):
+            continue
+        fp = _content_fingerprint(s["source_path"])
+        if not fp:
+            continue
+        s["fingerprint"] = fp
+        if fp in first and first[fp] != s["name"]:
+            s["duplicate_of"] = first[fp]
+        else:
+            first.setdefault(fp, s["name"])
 
 
 def build(cwd: Optional[Path] = None) -> dict:
@@ -386,6 +422,8 @@ def build(cwd: Optional[Path] = None) -> dict:
         seen.add(s["name"])
         deduped.append(s)
 
+    mark_duplicates(deduped)
+
     by_type: dict[str, int] = {}
     for s in deduped:
         by_type[s["type"]] = by_type.get(s["type"], 0) + 1
@@ -396,6 +434,7 @@ def build(cwd: Optional[Path] = None) -> dict:
         "cwd": str(cwd) if cwd else None,
         "total": len(deduped),
         "invokable": sum(1 for s in deduped if s["invokable"]),
+        "duplicates": sum(1 for s in deduped if s.get("duplicate_of")),
         "by_type": by_type,
         "entries": deduped,
         "agents": agents,

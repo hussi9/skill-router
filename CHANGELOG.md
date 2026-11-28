@@ -1,5 +1,53 @@
 # Changelog
 
+## v2.4.0 — 2026-11-28
+
+### Claude Code plugin
+
+- The repo is now a Claude Code plugin and its own marketplace: `.claude-plugin/plugin.json`,
+  `.claude-plugin/marketplace.json` (plugin `skill-router`, source `./`), the skill at
+  `skills/skill-router/SKILL.md`, and every hook in `hooks/hooks.json` via `${CLAUDE_PLUGIN_ROOT}`.
+  Install: `claude plugin marketplace add hussi9/skill-router && claude plugin install skill-router@skill-router`.
+  `claude plugin validate .` passes.
+- The root `SKILL.md` is generated for legacy symlink installs (`scripts/sync_skill_md.py`, checked by tests).
+- `scripts/paths.py`: code is found from its own location; `SKILL.personal.md` resolves from
+  `$SKILL_ROUTER_PERSONAL_FILE`, `~/.claude/skill-router/`, the copy beside the code, then the legacy
+  path. State stays in `~/.claude/skill_router_*` (not the plugin cache, not `CLAUDE_PLUGIN_DATA`,
+  which uninstall deletes).
+- `install_hooks.py` refuses to add settings.json hooks while the plugin is enabled (`--remove` still
+  works) and now recognises `task_brief.py`/`startup_maintenance.py` hooks as its own. `doctor.py`
+  reads plugin hooks, and fails `hooks wired once (plugin)` when legacy copies remain.
+- The router's own skill is excluded under its plugin name `skill-router:skill-router` too.
+- `startup_maintenance.py` / `catalog_store.py` (change-aware catalog + index rebuild) brought in from
+  the live install; two project-overlay tests skipped until `build_index.build(catalog=...)` lands.
+- SessionStart now runs the heavy refresh chain once at startup, async, instead of on every
+  resume/clear/compact; `build_catalog.py` is no longer run twice.
+
+### Discovery, layer 1: your usage ranks your skills
+
+- `scripts/preference.py`: usage store `~/.claude/skill_router_usage.json` from the router log,
+  `skill_usage.log` and an incremental transcript backfill (Skill `tool_use` only), deduped, bare names
+  mapped to installed plugin names. Score = recency-weighted frequency × outcome success; pins,
+  demotions and boosts in `~/.claude/skill_router_prefs.json`.
+- `index_match.rank` applies it as a bounded tie-break (±8 % max), so it reorders near-ties and the
+  shortlist but never beats a clearly better match. Off with `SKILL_ROUTER_NO_PREFER=1`.
+
+### Discovery, layer 2: skills you do not have
+
+- `scripts/external_discovery.py`: offline BM25 index over uninstalled catalog entries, sharing df
+  with installed skills; refreshed in the background (catalogs weekly, skills.sh now refreshed
+  automatically). Suggests at most two skills, with source URL and install command, only for work
+  prompts with no confident installed domain skill and only when the candidate clearly out-scores
+  the best installed one; never repeats within a session; never installs. `SKILL_ROUTER_EXTERNAL=0`
+  turns it off. Replaces the token-overlap path, which fired on discussion turns and repeated the same
+  generic suggestions, and was suppressed exactly when a shortlist showed coverage was weakest.
+- `scripts/skill_safety.py`: order-independent folder fingerprints, multi-agent skill roots and risk
+  heuristics adapted from surenode-ai/skill-discovery (Apache-2.0; see `third_party/skill-discovery/`).
+  Risky candidates are never suggested. `build_catalog.py` marks content-identical entries with
+  `duplicate_of`.
+- `scripts/listing_plan.py`: a `skillOverrides` plan that keeps the router and your most-used skills
+  described and collapses the rest to `name-only`, to fit Claude Code's skill-listing budget.
+
 ## v2.3.0 — 2026-11-21
 
 ### Blind model replay test
