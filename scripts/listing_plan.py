@@ -63,17 +63,29 @@ def plan(context_tokens: int = 1_000_000, fraction: float = 0.01, keep: int = 25
                                          -prefs.get(e["name"], 0.0), e["name"]))
     used = plugin_chars
     on, collapse = [], []
+    # chars the remaining skills need even when collapsed to their name
+    tail = [0] * (len(ranked) + 1)
+    for j in range(len(ranked) - 1, -1, -1):
+        tail[j] = tail[j + 1] + len(ranked[j]["name"]) + 4
+
+    def names_left(i: int) -> int:
+        return tail[i + 1]
+    named = 0                            # chars of the names already collapsed
     for i, e in enumerate(ranked):
         c = cost(e)
         if current.get(e["name"]) in ("off", "user-invocable-only"):
             continue                      # the user already hid it; leave it alone
-        if e["name"] in ALWAYS_ON or (i < keep and prefs.get(e["name"], 0) > 0) or used + c <= budget:
+        if e["name"] in ALWAYS_ON or (i < keep and prefs.get(e["name"], 0) > 0) or \
+                used + named + c + names_left(i) <= budget:
             on.append(e["name"])
             used += c
         else:
             collapse.append(e["name"])
+            named += len(e["name"]) + 4
     total = plugin_chars + sum(cost(e) for e in user)
-    return {"budget_chars": budget, "listing_chars_now": total, "listing_chars_after": used,
+    # A name-only skill still lists its name (v2.4 fix: "after" used to leave these out).
+    after = used + sum(len(n) + 4 for n in collapse)
+    return {"budget_chars": budget, "listing_chars_now": total, "listing_chars_after": after,
             "user_skills": len(user), "kept_described": on, "name_only": collapse,
             "skillOverrides": {n: "name-only" for n in collapse}}
 
