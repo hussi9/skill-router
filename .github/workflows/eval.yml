@@ -1,0 +1,45 @@
+name: tests + eval
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install test runner
+        run: python -m pip install --quiet pytest
+
+      - name: Unit tests
+        run: python -m pytest tests -q
+
+      - name: Routing calibration gate
+        run: python tests/calibration.py --min-accuracy 95
+
+      - name: Plugin skill and root SKILL.md in sync
+        run: python scripts/sync_skill_md.py --check
+
+      - name: Routing eval (public fixture, deterministic)
+        run: |
+          python scripts/eval/run_eval.py --out eval-out --min-top3 55 --max-false-ext 10 \
+            --compare docs/eval/v2.4.0-before/scorecard.json
+          cat eval-out/scorecard.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload scorecard
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-scorecard
+          path: eval-out/

@@ -4,6 +4,7 @@
   "displayName": "Skill Router",
   "version": "2.4.0",
   "description": "Routes every prompt to the right installed skill before the first action: a route card from hooks, tiered enforcement, sub-agent briefs, usage-aware ranking of the skills you actually use, and offline-first suggestions of uninstalled skills when nothing you have fits.",
+  "icon": ".claude-plugin/icon.png",
   "author": {
     "name": "hussi9",
     "url": "https://github.com/hussi9"
